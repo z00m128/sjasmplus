@@ -352,19 +352,19 @@ int GetTemporaryLabelValue(char*& op, aint& val, bool requireUnderscore) {
 	return 1;
 }
 
-static page_t getAddressPageNumber(const aint address, bool forceRecalculateByAddress) {
+static page_t getAddressPageNumber(const aint address, bool forceRecalculateByAddress, bool displaced, page_t dispPageNum) {
 	// everything is "ROM" based when device is NONE
 	if (!DeviceID) return LABEL_PAGE_ROM;
 	// fast-shortcut for regular labels in current slot (if they fit into it)
 	auto slot = Device->GetCurrentSlot();
 	assert(Page && slot);
-	if (!forceRecalculateByAddress && DISP_NONE == PseudoORG) {
+	if (!forceRecalculateByAddress && !displaced) {
 		if (slot->Address <= address && address < slot->Address + slot->Size) {
 			return Page->Number;
 		}
 	}
 	// enforce explicit request of fake DISP page
-	if (DISP_NONE != PseudoORG && LABEL_PAGE_UNDEFINED != dispPageNum) {
+	if (displaced && LABEL_PAGE_UNDEFINED != dispPageNum) {
 		return dispPageNum;
 	}
 	// in other case (implicit DISP, out-of-slot-bounds or forceRecalculateByAddress)
@@ -383,55 +383,55 @@ static void updatePhAddressPageNumber(SLabelTableEntry & label) {
 	label.ph_page = page;
 }
 
+int CLabelTable::InsertPrepared(const char* name, SLabelTableEntry entry, page_t equPageNum, bool displaced, page_t dispPageNum) {
+	const bool isUndefined = 0 != (entry.traits & LABEL_IS_UNDEFINED);
+	const auto [labelIt, inserted] = symbols.try_emplace(name);
+	auto& label = labelIt->second;
+	if (!inserted) {
+		if (label.traits & LABEL_IS_KEYWORD) WarningById(W_OPKEYWORD, name, W_EARLY);
+		if (!(label.traits & LABEL_IS_DEFL) && LABEL_PAGE_UNDEFINED != label.page && !(label.updatePass < entry.updatePass)) return 0;
+		entry.used = label.used;
+		entry.size = label.size;
+		entry.traits |= label.traits & LABEL_HAS_SIZE;
+	} else if (isUndefined) {
+		entry.used = true;
+		entry.isRelocatable = Relocation::OFF;
+	}
+	if ((entry.traits & LABEL_IS_EQU) && LABEL_PAGE_UNDEFINED != equPageNum) {
+		entry.page = equPageNum;
+	} else if (!inserted || !isUndefined) {
+		entry.page = getAddressPageNumber(entry.value, entry.traits & (LABEL_IS_DEFL|LABEL_IS_EQU), displaced, dispPageNum);
+	}
+	updatePhAddressPageNumber(entry);
+	label = entry;
+	return 1;
+}
+
+void CLabelTable::ReserveKeyword(const char* name) {
+	SLabelTableEntry entry;
+	entry.value = -65536;
+	entry.traits = LABEL_IS_UNDEFINED | LABEL_IS_KEYWORD;
+	InsertPrepared(name, entry, LABEL_PAGE_UNDEFINED, false, LABEL_PAGE_UNDEFINED);
+}
+
 int CLabelTable::Insert(const char* nname, aint nvalue, uint16_t traits, page_t equPageNum) {
-	const bool IsUndefined = !!(traits & LABEL_IS_UNDEFINED);
+	const bool displaced = DISP_NONE != CurrentPass().dispMode;
+	SLabelTableEntry entry;
+	entry.value = nvalue;
+	entry.ph_value = displaced ? CurrentPass().dispAddress : CurAddress;
+	entry.traits = traits;
+	entry.updatePass = pass;
 
 	// the EQU/DEFL is relocatable when the expression itself is relocatable
 	// the regular label is relocatable when relocation is active
-	const Relocation::EType deltaType = \
+	entry.isRelocatable = \
 			(traits&LABEL_HAS_RELOC_TRAIT) ? \
 				(traits & LABEL_IS_RELOC ? Relocation::REGULAR : Relocation::OFF) : \
 				(traits & (LABEL_IS_DEFL|LABEL_IS_EQU)) ? \
 					Relocation::deltaType : \
-					Relocation::type && DISP_INSIDE_RELOCATE != PseudoORG ? \
+					Relocation::type && DISP_INSIDE_RELOCATE != CurrentPass().dispMode ? \
 						Relocation::REGULAR : Relocation::OFF;
-	// Find label in label table
-	symbol_map_t::iterator labelIt = symbols.find(nname);
-	if (symbols.end() != labelIt) {
-		//if label already added (as used, or in previous pass), just refresh values
-		auto& label = labelIt->second;
-		if (label.traits&LABEL_IS_KEYWORD) WarningById(W_OPKEYWORD, nname, W_EARLY);
-		bool needsUpdate = label.traits&LABEL_IS_DEFL || label.page == LABEL_PAGE_UNDEFINED || label.updatePass < pass;
-		if (needsUpdate) {
-			label.value = nvalue;
-			label.ph_value = (DISP_NONE != PseudoORG) ? adrdisp : CurAddress;
-			if ((traits & LABEL_IS_EQU) && LABEL_PAGE_UNDEFINED != equPageNum) {
-				label.page = equPageNum;
-			} else {
-				label.page = getAddressPageNumber(nvalue, traits & (LABEL_IS_DEFL|LABEL_IS_EQU));
-			}
-			updatePhAddressPageNumber(label);
-			label.traits &= LABEL_HAS_SIZE;			// preserve some
-			label.traits |= traits;
-			label.isRelocatable = deltaType;
-			label.updatePass = pass;
-		}
-		return needsUpdate;
-	}
-	auto& label = symbols[nname];
-	label.traits = traits;
-	label.updatePass = pass;
-	label.value = nvalue;
-	label.ph_value = (DISP_NONE != PseudoORG) ? adrdisp : CurAddress;	// in case of expression using undefined label, ph_value is "address" ahead of expression
-	label.used = IsUndefined;
-	if ((traits & LABEL_IS_EQU) && LABEL_PAGE_UNDEFINED != equPageNum) {
-		label.page = equPageNum;
-	} else {
-		label.page = IsUndefined ? LABEL_PAGE_UNDEFINED : getAddressPageNumber(nvalue, traits & (LABEL_IS_DEFL|LABEL_IS_EQU));
-	}
-	updatePhAddressPageNumber(label);
-	label.isRelocatable = IsUndefined ? Relocation::OFF : deltaType;	// ignore "relocatable" for "undefined"
-	return 1;
+	return InsertPrepared(nname, entry, equPageNum, displaced, CurrentPass().dispPageNum);
 }
 
 int CLabelTable::Update(char* name, aint value) {
@@ -442,10 +442,10 @@ int CLabelTable::Update(char* name, aint value) {
 	if (symbols.end() == labelIt) return 0;
 	auto& label = labelIt->second;
 	label.value = value;
-	label.ph_value = (DISP_NONE != PseudoORG) ? adrdisp : CurAddress;
+	label.ph_value = (DISP_NONE != CurrentPass().dispMode) ? CurrentPass().dispAddress : CurAddress;
 	if (0 == (label.traits & (LABEL_IS_EQU|LABEL_IS_DEFL|LABEL_IS_STRUCT_D))) {
 		if (LABEL_PAGE_UNDEFINED != label.page) {	// regular label with some page, refresh it
-			label.page = getAddressPageNumber(value, false);
+			label.page = getAddressPageNumber(value, false, DISP_NONE != CurrentPass().dispMode, CurrentPass().dispPageNum);
 		}
 		updatePhAddressPageNumber(label);
 	}
@@ -635,8 +635,8 @@ void CLabelTable::SizeBoundary(BoundaryLevel boundaryLevel) {
 	aint myLevel = CurrentPass().sourceBlockLevel + (BOUNDARY_LOCAL == boundaryLevel);	// local labels are +1 level
 	while (myLevel <= sizeofStack.back().srcLevel) {
 		auto & label = *sizeofStack.back().label;
-		label.size = ((DISP_NONE != PseudoORG) ? adrdisp : CurAddress) - label.ph_value;
-		// printf("boundary: %p, updatePass %d, ph_value %X, size %X, adrdisp %X, CurAddress %X\n", &label, label.updatePass, label.ph_value, label.size, adrdisp, CurAddress);
+		label.size = ((DISP_NONE != CurrentPass().dispMode) ? CurrentPass().dispAddress : CurAddress) - label.ph_value;
+		// printf("boundary: %p, updatePass %d, ph_value %X, size %X, dispAddress %X, CurAddress %X\n", &label, label.updatePass, label.ph_value, label.size, dispAddress, CurAddress);
 		sizeofStack.pop_back();
 		if (sizeofStack.empty()) return;
 	}
@@ -649,8 +649,8 @@ void CLabelTable::SizeBoundary(BoundaryLevel boundaryLevel) {
 	}
 	do {
 		auto & label = *sizeofStack.back().label;
-		label.size = ((DISP_NONE != PseudoORG) ? adrdisp : CurAddress) - label.ph_value;
-		// printf("boundary: %p, updatePass %d, ph_value %X, size %X, adrdisp %X, CurAddress %X\n", &label, label.updatePass, label.ph_value, label.size, adrdisp, CurAddress);
+		label.size = ((DISP_NONE != CurrentPass().dispMode) ? CurrentPass().dispAddress : CurAddress) - label.ph_value;
+		// printf("boundary: %p, updatePass %d, ph_value %X, size %X, dispAddress %X, CurAddress %X\n", &label, label.updatePass, label.ph_value, label.size, dispAddress, CurAddress);
 		sizeofStack.pop_back();
 	} while (!sizeofStack.empty());
 }

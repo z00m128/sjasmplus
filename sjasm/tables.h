@@ -114,6 +114,7 @@ using symbol_map_t = std::map<std::string, SLabelTableEntry>;
 class CLabelTable {
 private:
 	symbol_map_t symbols;
+	int InsertPrepared(const char* name, SLabelTableEntry entry, page_t equPageNum, bool displaced, page_t dispPageNum);
 
 	// SIZEOF related types and data
 	struct SSizeofStackItem {
@@ -128,6 +129,7 @@ public:
 	CLabelTable(const CLabelTable&) = delete;
 	CLabelTable& operator=(CLabelTable const &) = delete;
 	CLabelTable() = default;
+	void ReserveKeyword(const char* name);
 	int Insert(const char* nname, aint nvalue, uint16_t traits = 0, page_t equPageNum = LABEL_PAGE_UNDEFINED);
 	int Update(char* name, aint value);
 	SLabelTableEntry* Find(const char* name, bool onlyDefined = false);

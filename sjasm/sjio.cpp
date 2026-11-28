@@ -229,15 +229,15 @@ void CheckRamLimitExceeded() {
 	if (CurAddress >= 0x10000) {
 		if (LASTPASS == pass && notWarnedCurAdr) {
 			SPRINTF2(buf, 64, "RAM limit exceeded 0x%X by %s",
-					 (unsigned int)CurAddress, DISP_NONE != PseudoORG ? "DISP":"ORG");
+					 (unsigned int)CurAddress, DISP_NONE != CurrentPass().dispMode ? "DISP":"ORG");
 			Warning(buf);
 			notWarnedCurAdr = false;
 		}
-		if (DISP_NONE != PseudoORG) CurAddress &= 0xFFFF;	// fake DISP address gets auto-wrapped FFFF->0
+		if (DISP_NONE != CurrentPass().dispMode) CurAddress &= 0xFFFF;	// fake DISP address gets auto-wrapped FFFF->0
 	} else notWarnedCurAdr = true;
-	if (DISP_NONE != PseudoORG && adrdisp >= 0x10000) {
+	if (DISP_NONE != CurrentPass().dispMode && CurrentPass().dispAddress >= 0x10000) {
 		if (LASTPASS == pass && notWarnedDisp) {
-			SPRINTF1(buf, 64, "RAM limit exceeded 0x%X by ORG", (unsigned int)adrdisp);
+			SPRINTF1(buf, 64, "RAM limit exceeded 0x%X by ORG", (unsigned int)CurrentPass().dispAddress);
 			Warning(buf);
 			notWarnedDisp = false;
 		}
@@ -445,7 +445,7 @@ static void EmitByteNoListing(int byte, bool preserveDeviceMemory = false) {
 		CheckRamLimitExceeded();
 	}
 	++CurAddress;
-	if (DISP_NONE != PseudoORG) ++adrdisp;
+	if (DISP_NONE != CurrentPass().dispMode) ++CurrentPass().dispAddress;
 }
 
 static bool PageDiffersWarningShown = false;
@@ -455,12 +455,12 @@ void EmitByte(int byte, bool isInstructionStart) {
 		// SLD (Source Level Debugging) tracing-data logging
 		if (IsSldExportActive()) {
 			page_t pageNum = Page->Number;
-			if (DISP_NONE != PseudoORG) {
+			if (DISP_NONE != CurrentPass().dispMode) {
 				page_t mappingPageNum = Device->GetPageOfA16(CurAddress);
-				if (LABEL_PAGE_UNDEFINED == dispPageNum) {	// special DISP page is not set, use mapped
+				if (LABEL_PAGE_UNDEFINED == CurrentPass().dispPageNum) {	// special DISP page is not set, use mapped
 					pageNum = mappingPageNum;
 				} else {
-					pageNum = dispPageNum;					// special DISP page is set, use it instead
+					pageNum = CurrentPass().dispPageNum;					// special DISP page is set, use it instead
 					if (pageNum != mappingPageNum && !PageDiffersWarningShown) {
 						WarningById(W_DISP_MEM_PAGE);
 						PageDiffersWarningShown = true;		// show warning about different mapping only once
@@ -509,7 +509,7 @@ void EmitWords(const int* words, bool isInstructionStart) {
 void EmitBlock(aint byte, aint len, bool preserveDeviceMemory, int emitMaxToListing) {
 	if (len <= 0) {
 		CurAddress += len;
-		if (DISP_NONE != PseudoORG) adrdisp += len;
+		if (DISP_NONE != CurrentPass().dispMode) CurrentPass().dispAddress += len;
 		if (DeviceID)	Device->CheckPage(CDevice::CHECK_NO_EMIT);
 		else			CheckRamLimitExceeded();
 		return;
@@ -577,7 +577,7 @@ void BinIncFile(fullpath_ref_t file, aint offset, aint length) {
 			length -= advanceLength;
 			if (length <= 0 && 0 == advanceLength) Error("BinIncFile internal error", NULL, FATAL);
 			CurAddress += advanceLength;
-			if (DISP_NONE != PseudoORG) adrdisp += advanceLength;
+			if (DISP_NONE != CurrentPass().dispMode) CurrentPass().dispAddress += advanceLength;
 		}
 	} else {
 		// Seek to the beginning of part to include
@@ -1711,8 +1711,8 @@ void SldTrackComments() {
 	for (auto keyword : sldCommentKeywords) {
 		if (strstr(eolComment, keyword.c_str())) {
 			page_t pageNum = Page->Number;
-			if (DISP_NONE != PseudoORG) {
-				pageNum = LABEL_PAGE_UNDEFINED != dispPageNum ? dispPageNum : Device->GetPageOfA16(CurAddress);
+			if (DISP_NONE != CurrentPass().dispMode) {
+				pageNum = LABEL_PAGE_UNDEFINED != CurrentPass().dispPageNum ? CurrentPass().dispPageNum : Device->GetPageOfA16(CurAddress);
 			}
 			WriteToSldFile(pageNum, CurAddress, 'K', eolComment);
 			return;

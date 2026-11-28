@@ -304,7 +304,7 @@ static void dirPageImpl(const char* const dirName) {
 }
 
 static void dirORG() {
-	if (DISP_NONE == PseudoORG) LabelTable.SizeBoundary(CLabelTable::BOUNDARY_ALL);	// ORG is hard SIZEOF-boundary (even for same address)
+	if (DISP_NONE == CurrentPass().dispMode) LabelTable.SizeBoundary(CLabelTable::BOUNDARY_ALL);	// ORG is hard SIZEOF-boundary (even for same address)
 	aint val;
 	if (!ParseExpressionNoSyntaxError(lp, val)) {
 		Error("[ORG] Syntax error in <address>", lp, SUPPRESS);
@@ -317,7 +317,7 @@ static void dirORG() {
 		WarningById(W_FILE_ORG, val - CurAddress);
 	}
 	CurAddress = val;
-	if (DISP_NONE != PseudoORG) WarningById(W_DISPLACED_ORG);
+	if (DISP_NONE != CurrentPass().dispMode) WarningById(W_DISPLACED_ORG);
 	if (!DeviceID) return;
 	if (!comma(lp)) {
 		Device->CheckPage(CDevice::CHECK_RESET);
@@ -337,16 +337,16 @@ static void dirORG() {
 
 // public API for lua setter
 void dirOrgOnlyAddr(aint address) {
-	if (DISP_NONE == PseudoORG) LabelTable.SizeBoundary(CLabelTable::BOUNDARY_ALL);	// ORG is hard SIZEOF-boundary (even for same address)
+	if (DISP_NONE == CurrentPass().dispMode) LabelTable.SizeBoundary(CLabelTable::BOUNDARY_ALL);	// ORG is hard SIZEOF-boundary (even for same address)
 	// crop (with warning) address in device or non-longptr mode to 16bit address range
 	if ((DeviceID || !Options::IsLongPtr) && !check16u(address)) address &= 0xFFFF;
 	CurAddress = address;
-	if (DISP_NONE != PseudoORG) WarningById(W_DISPLACED_ORG);
+	if (DISP_NONE != CurrentPass().dispMode) WarningById(W_DISPLACED_ORG);
 	if (DeviceID) Device->CheckPage(CDevice::CHECK_RESET);
 }
 
 static void dirDISP() {
-	if (DISP_NONE != PseudoORG) {
+	if (DISP_NONE != CurrentPass().dispMode) {
 		Warning("[DISP] displacement inside another displacement block, ignoring it.");
 		SkipToEol(lp);
 		return;
@@ -376,35 +376,35 @@ static void dirDISP() {
 			ErrorInt("[DISP] <page number> is out of range", valPageNum);
 			return;
 		}
-		dispPageNum = valPageNum;
+		CurrentPass().dispPageNum = valPageNum;
 	} else {
-		dispPageNum = LABEL_PAGE_UNDEFINED;
+		CurrentPass().dispPageNum = LABEL_PAGE_UNDEFINED;
 	}
 	// crop (with warning) address in device or non-longptr mode to 16bit address range
 	if ((DeviceID || !Options::IsLongPtr) && !check16u(valAdr)) valAdr &= 0xFFFF;
 	// everything is valid, switch to DISP mode (dispPageNum is already set above)
-	adrdisp = CurAddress;
+	CurrentPass().dispAddress = CurAddress;
 	CurAddress = valAdr;
-	PseudoORG = Relocation::type ? DISP_INSIDE_RELOCATE : DISP_ACTIVE;
+	CurrentPass().dispMode = Relocation::type ? DISP_INSIDE_RELOCATE : DISP_ACTIVE;
 }
 
 static void dirENT() {
-	if (DISP_NONE == PseudoORG) {
+	if (DISP_NONE == CurrentPass().dispMode) {
 		Error("ENT should be after DISP");
 		return;
 	}
 	// check if the DISP..ENT block is either fully inside relocation block, or engulfing it fully.
-	if (DISP_ACTIVE == PseudoORG && Relocation::type) {
+	if (DISP_ACTIVE == CurrentPass().dispMode && Relocation::type) {
 		Error("The DISP block did start outside of relocation block, can't end inside it");
 		return;
 	}
-	if (DISP_INSIDE_RELOCATE == PseudoORG && !Relocation::type) {
+	if (DISP_INSIDE_RELOCATE == CurrentPass().dispMode && !Relocation::type) {
 		Error("The DISP block did start inside of relocation block, can't end outside of it");
 		return;
 	}
-	CurAddress = adrdisp;
-	PseudoORG = DISP_NONE;
-	dispPageNum = LABEL_PAGE_UNDEFINED;
+	CurAddress = CurrentPass().dispAddress;
+	CurrentPass().dispMode = DISP_NONE;
+	CurrentPass().dispPageNum = LABEL_PAGE_UNDEFINED;
 }
 
 static void dirPAGE() {
@@ -487,12 +487,12 @@ static void dirMMU() {
 		Device->GetSlot(slotN)->Option = slotOpt;	// resets whole range to NONE when range
 	}
 	// wrap output addresses back into 64ki address space, it's essential for MMU functionality
-	if (DISP_NONE != PseudoORG) adrdisp &= 0xFFFF; else CurAddress &= 0xFFFF;
+	if (DISP_NONE != CurrentPass().dispMode) CurrentPass().dispAddress &= 0xFFFF; else CurAddress &= 0xFFFF;
 	// set explicit ORG address if the third argument was provided
 	if (0 <= address) {
 		LabelTable.SizeBoundary(CLabelTable::BOUNDARY_ALL);	// ORG is hard SIZEOF-boundary (even for same address)
 		CurAddress = address;
-		if (DISP_NONE != PseudoORG) {
+		if (DISP_NONE != CurrentPass().dispMode) {
 			WarningById(W_DISPLACED_ORG);
 		}
 		// check if explicit ORG address is outside of the slots affected by MMU, warn about it

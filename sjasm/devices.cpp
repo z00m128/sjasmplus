@@ -383,7 +383,7 @@ page_t CDevice::GetPageOfA16(int32_t address) {
 int32_t CDevice::CheckPage(const ECheckPageLevel level) {
 	// fake DISP address gets auto-wrapped FFFF->0 (with warning only)
 	// only with "emit" mode, labels may get the value 0x10000 before the address gets truncated
-	if (DISP_NONE != PseudoORG && CHECK_NO_EMIT != level && 0x10000 <= CurAddress) {
+	if (DISP_NONE != CurrentPass().dispMode && CHECK_NO_EMIT != level && 0x10000 <= CurAddress) {
 		if (LASTPASS == pass) {
 			char buf[64];
 			SPRINTF1(buf, 64, "RAM limit exceeded 0x%X by DISP", (unsigned int)CurAddress);
@@ -393,7 +393,7 @@ int32_t CDevice::CheckPage(const ECheckPageLevel level) {
 		CurAddress &= 0xFFFF;
 	}
 	// check the emit address for bytecode
-	const int longAddr = DISP_NONE != PseudoORG ? adrdisp : CurAddress;
+	const int longAddr = DISP_NONE != CurrentPass().dispMode ? CurrentPass().dispAddress : CurAddress;
 	// quicker check to avoid scanning whole slots array every byte
 	if (CHECK_RESET != level
 		&& Slots[previousSlotI]->Address <= longAddr
@@ -455,7 +455,7 @@ int32_t CDevice::CheckPage(const ECheckPageLevel level) {
 				}
 				prevS->Page = Pages[nextPageN];		// map next page into the guarded slot
 				Page = prevS->Page;
-				if (DISP_NONE != PseudoORG) adrdisp -= prevS->Size;
+				if (DISP_NONE != CurrentPass().dispMode) CurrentPass().dispAddress -= prevS->Size;
 				else CurAddress -= prevS->Size;
 				MemoryPointer = Page->RAM;
 				return Page->Size;		// preserve current option status

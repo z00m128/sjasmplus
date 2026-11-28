@@ -259,10 +259,9 @@ std::vector<SSource> sourceFiles;
 
 static EEncoding defaultSourceEncoding = ENCWIN;
 
-EDispMode PseudoORG = DISP_NONE;
 bool IsLabelNotFound = false, IsSubstituting = false;
 int pass = 0, ErrorCount = 0, WarningCount = 0, IncludeLevel = -1;
-int adrdisp = 0, dispPageNum = LABEL_PAGE_UNDEFINED, StartAddress = -1;
+int StartAddress = -1;
 byte* MemoryPointer=NULL;
 int reglenwidth = 0;
 source_positions_t sourcePosStack;
@@ -289,7 +288,7 @@ static void ReserveLabelKeywords() {
 		"abs", "and", "exist", "high", "low", "mod", "norel", "not", "or", "pair", "shl", "shr", "sizeof", "u16", "xor",
 		"ABS", "AND", "EXIST", "HIGH", "LOW", "MOD", "NOREL", "NOT", "OR", "PAIR", "SHL", "SHR", "SIZEOF", "U16", "XOR"
 	}) {
-		LabelTable.Insert(keyword, -65536, LABEL_IS_UNDEFINED|LABEL_IS_KEYWORD);
+		LabelTable.ReserveKeyword(keyword);
 	}
 }
 
@@ -309,7 +308,6 @@ static void InitPass() {
 	InitVorlab();
 	CurAddress = 0;
 	CompiledCurrentLine = 0;
-	PseudoORG = DISP_NONE; adrdisp = 0; dispPageNum = LABEL_PAGE_UNDEFINED;
 	comlin = 0;
 	DefineTable.ResetFromScalarDefines(Options::CmdDefineTable);
 	TemporaryLabelTable.InitPass();
@@ -654,7 +652,9 @@ namespace Options {
 	{ \
 		if (2 == argc && argv && argv[1] && !strcmp("--unittest", argv[1])) { \
 			_COUT "SjASMPlus \033[96mv" VERSION "\033[0m | \033[95mrunning unit tests:\033[0m" _ENDL _END \
+			passContext.emplace(); \
 			int exitCode = STOP_MAKE_BY_NON_ZERO_EXIT_CODE + UnitTest::RunAllTests(); \
+			passContext.reset(); \
 			if (exitCode) _COUT "\033[91mNon-zero result from test runner!\033[0m" _ENDL _END \
 			else _COUT "\033[92mOK: 0 UnitTest++ tests failed.\033[0m" _ENDL _END \
 			exit(exitCode); \

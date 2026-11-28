@@ -87,7 +87,7 @@ static int ParseExpPrim(char*& p, aint& nval) {
 	} else if ('$' == p[0] && '$' == p[1] && '$' == p[2] && isLabelStart(p + 3)) {
 		p += 3;								// $$$label variant returns physical value
 		return GetLabelPhValue(p, nval);
-	} else if (DISP_NONE != PseudoORG && '$' == p[0] && '$' == p[1] && '$' == p[2]) {
+	} else if (DISP_NONE != CurrentPass().dispMode && '$' == p[0] && '$' == p[1] && '$' == p[2]) {
 		if ('$' == p[3]) {		// "$$$$" operator to get physical memory page inside DISP block
 			p += 4;
 			nval = DeviceID ? Page->Number : LABEL_PAGE_UNDEFINED;
@@ -95,14 +95,14 @@ static int ParseExpPrim(char*& p, aint& nval) {
 		}
 		// "$$$" operator to get physical address inside DISP block
 		p += 3;
-		nval = adrdisp;		// this is never affected by relocation
+		nval = CurrentPass().dispAddress;		// this is never affected by relocation
 		return 1;
 	} else if (DeviceID && *p == '$' && *(p + 1) == '$') {
 		p += 2;
 		if (isLabelStart(p)) return GetLabelPage(p, nval);
-		if (DISP_NONE != PseudoORG && LABEL_PAGE_UNDEFINED != dispPageNum) {
+		if (DISP_NONE != CurrentPass().dispMode && LABEL_PAGE_UNDEFINED != CurrentPass().dispPageNum) {
 			// enforce explicit request of fake DISP page
-			nval = dispPageNum;
+			nval = CurrentPass().dispPageNum;
 		} else {
 			// current page
 			nval = Page->Number;
@@ -111,7 +111,7 @@ static int ParseExpPrim(char*& p, aint& nval) {
 	} else if (*p == '$') {
 		++p;
 		nval = CurAddress;
-		if (Relocation::type && Relocation::areLabelsOffset && DISP_INSIDE_RELOCATE != PseudoORG) {
+		if (Relocation::type && Relocation::areLabelsOffset && DISP_INSIDE_RELOCATE != CurrentPass().dispMode) {
 			nval += Relocation::alternative_offset;
 		}
 		return 1;

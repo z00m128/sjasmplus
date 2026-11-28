@@ -154,6 +154,7 @@ typedef struct SSource {
 extern std::vector<SSource> sourceFiles;
 
 enum EEncoding { ENCDOS, ENCWIN };
+enum EDispMode { DISP_NONE = 0, DISP_ACTIVE = 1, DISP_INSIDE_RELOCATE = 2 };
 
 class CPassContext {
 	aint predefinedCounter = 0;
@@ -166,6 +167,9 @@ public:
 	int listAddress = 0;
 	aint lastListedLine = -1;
 	EEncoding sourceEncoding = ENCWIN;
+	EDispMode dispMode = DISP_NONE;
+	int dispAddress = 0;
+	int dispPageNum = LABEL_PAGE_UNDEFINED;
 	CMacroTable macros;
 	CMacroDefineTable macroArgs;
 	CStructureTable structures;
@@ -183,12 +187,9 @@ public:
 
 CPassContext& CurrentPass();
 
-enum EDispMode { DISP_NONE = 0, DISP_ACTIVE = 1, DISP_INSIDE_RELOCATE = 2 };
-extern EDispMode PseudoORG;
-
 extern bool IsLabelNotFound, IsSubstituting;
 extern int pass, ErrorCount, WarningCount, IncludeLevel;
-extern int adrdisp, dispPageNum, StartAddress;
+extern int StartAddress;
 extern byte* MemoryPointer;
 extern int reglenwidth;
 extern source_positions_t sourcePosStack;

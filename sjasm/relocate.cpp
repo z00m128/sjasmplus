@@ -73,7 +73,7 @@ void Relocation::resolveRelocationAffected(const aint opcodeRelOffset, EType min
 	isResultAffected = false;				// mark as processed
 	if (minType <= deltaType) {
 		if (INT_MAX == opcodeRelOffset) return;
-		const aint address = (DISP_INSIDE_RELOCATE == PseudoORG) ? adrdisp : CurAddress;
+		const aint address = (DISP_INSIDE_RELOCATE == CurrentPass().dispMode) ? CurrentPass().dispAddress : CurAddress;
 		addOffsetToRelocate(address + opcodeRelOffset + type - deltaType);
 		return;
 	}
@@ -134,7 +134,7 @@ void Relocation::dirRELOCATE_END() {
 		Error("Relocation block start for this end is missing");
 		return;
 	}
-	if (DISP_INSIDE_RELOCATE == PseudoORG) {
+	if (DISP_INSIDE_RELOCATE == CurrentPass().dispMode) {
 		Error("End the current DISP block first");
 		return;
 	}

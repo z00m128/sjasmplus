@@ -211,6 +211,7 @@
               <synopsis>
 - refactored: internal implementation of DEVICE memory management and SAVECDT
 - refactored: internal implementation of DEFINE data structures
+- refactored: internal implementation of assembling-pass state storage/logic
 - fix redefinition of DEFINE not replacing the old value correctly
 - fix missed overflow errors for decimal literals
 </synopsis>
