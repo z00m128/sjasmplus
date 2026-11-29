@@ -311,7 +311,7 @@ static void InitPass() {
 	CompiledCurrentLine = 0;
 	PseudoORG = DISP_NONE; adrdisp = 0; dispPageNum = LABEL_PAGE_UNDEFINED;
 	comlin = 0;
-	DefineTable = Options::CmdDefineTable;
+	DefineTable.ResetFromScalarDefines(Options::CmdDefineTable);
 	TemporaryLabelTable.InitPass();
 
 	// reset "device" stuff + detect "global device" directive

@@ -744,23 +744,13 @@ CDefineTableEntry::~CDefineTableEntry() {
 	if (next) delete next;
 }
 
-CDefineTable& CDefineTable::operator=(CDefineTable const & defTable) {
-	if (this == &defTable) return *this;
+void CDefineTable::ResetFromScalarDefines(const CDefineTable& source) {
+	assert(this != &source);
 	RemoveAll();
-	for (const auto& [name, source] : defTable.defs) {
-		auto& target = defs.try_emplace(defs.end(), name)->second;
-		target.value = source.value;
-		CStringsList* tail = nullptr;
-		for (auto* item = source.items.get(); item; item = item->next) {
-			auto copy = std::make_unique<CStringsList>(item->string);
-			copy->source = item->source;
-			auto* next = copy.get();
-			if (tail) tail->next = copy.release();
-			else target.items = std::move(copy);
-			tail = next;
-		}
+	for (const auto& [name, definition] : source.defs) {
+		if (definition.items) continue;
+		defs.try_emplace(defs.end(), name)->second.value = definition.value;
 	}
-	return *this;
 }
 
 void CDefineTable::Add(const char* name, const char* value, CStringsList* nss) {

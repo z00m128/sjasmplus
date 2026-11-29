@@ -33,6 +33,21 @@ TEST(DefineTable_ReplaceTruncatesAtLineBreak) {
 	}
 }
 
+TEST(DefineTable_ResetFromScalarDefinesSkipsArrays) {
+	CDefineTable source, target;
+	source.Add("scalar", "value", nullptr);
+	source.Add("array", "", new CStringsList("item"));
+	target.Add("old", "", new CStringsList("old item"));
+	CHECK(nullptr != target.Get("old"));
+	CHECK(nullptr != target.DefArrayList);
+
+	target.ResetFromScalarDefines(source);
+	CHECK(nullptr == target.DefArrayList);
+	CHECK(nullptr == target.Get("old"));
+	CHECK(nullptr == target.Get("array"));
+	CHECK_EQUAL("value", target.Get("scalar"));
+}
+
 TEST(Support_GetTickCount) {
 	const auto before = std::chrono::duration_cast<std::chrono::milliseconds>(
 		std::chrono::steady_clock::now().time_since_epoch()).count();

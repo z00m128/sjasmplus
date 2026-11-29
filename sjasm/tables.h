@@ -238,9 +238,10 @@ public:
 	int Replace(const char*, const int);
 	int Remove(const char*);
 	void RemoveAll();
+	void ResetFromScalarDefines(const CDefineTable& source);
 	CDefineTable() = default;
 	CDefineTable(const CDefineTable&) = delete;
-	CDefineTable& operator=(CDefineTable const & defTable);
+	CDefineTable& operator=(const CDefineTable&) = delete;
 private:
 	struct Definition {
 		std::string value;
