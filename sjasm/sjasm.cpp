@@ -266,7 +266,7 @@ byte* MemoryPointer=NULL;
 source_positions_t sourcePosStack;
 source_positions_t smartSmcLines;
 aint CurAddress = 0, CompiledCurrentLine = 0;
-aint destlen = 0, size = -1L, comlin = 0;
+aint destlen = 0, size = -1L;
 
 CLabelTable LabelTable;
 CTemporaryLabelTable TemporaryLabelTable;
@@ -295,7 +295,6 @@ static void InitPass() {
 	Options::SSyntax::restoreSystemSyntax();	// release all stored syntax variants and reset to initial
 	CurAddress = 0;
 	CompiledCurrentLine = 0;
-	comlin = 0;
 	DefineTable.ResetFromScalarDefines(Options::CmdDefineTable);
 	TemporaryLabelTable.InitPass();
 

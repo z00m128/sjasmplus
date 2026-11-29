@@ -479,6 +479,7 @@ static constexpr const char GLUE_CHAR = '_';
 static bool glueToProcess = false;
 
 static bool ReplaceDefineInternal(char* lp, char* const nl) {
+	auto& blockCommentDepth = CurrentPass().blockCommentDepth;
 	int definegereplaced = 0,dr;
 	char* rp = nl,* nid;
 	const char* ver;
@@ -491,23 +492,23 @@ static bool ReplaceDefineInternal(char* lp, char* const nl) {
 		afterNonAlphaNumNext = !isalnum((byte)c1);
 		if (c1 == '/' && c2 == '*') {	// block-comment local beginning (++block_nesting)
 			lp += 2;
-			++comlin;
+			++blockCommentDepth;
 			continue;
 		}
-		if (comlin) {
+		if (blockCommentDepth) {
 			if (c1 == '*' && c2 == '/') {
 				lp += 2;
 				// insert space into line, if the block ending may have affected parsing of line
-				if (1 == comlin) {
+				if (1 == blockCommentDepth) {
 					*rp++ = ' ';		// ^^ otherwise this line is completely commented out
 				}
-				--comlin;	// decrement block comment counter
+				--blockCommentDepth;	// decrement block comment counter
 			} else {
 				++lp;		// just skip all characters inside comment block
 			}
 			continue;
 		}
-		// for following code (0 == comlin) (unless it has its own parse loop)
+		// for following code (0 == blockCommentDepth) (unless it has its own parse loop)
 
 		// single line comments -> finish
 		if (c1 == ';' || (c1 == '/' && c2 == '/')) {
@@ -1019,7 +1020,7 @@ int PrepareLine() {
 	lp = ReplaceDefine(line);
 
 #ifdef DEBUG_COUT_PARSE_LINE
-	fprintf(stderr,"rdOut [%s]->[%s] %d\n", line, lp, comlin);
+	fprintf(stderr,"rdOut [%s]->[%s] %d\n", line, lp, CurrentPass().blockCommentDepth);
 #endif
 
 	// update current address by memory wrapping, current page, etc... (before the label is defined)
@@ -1066,7 +1067,7 @@ void ParseLine(bool parselabels) {
 		// check if only "end-line" comment remained, treat that one as "empty" line too
 		if (';' == srcNonWhiteChar[0] || ('/' == srcNonWhiteChar[0] && '/' == srcNonWhiteChar[1]))
 			srcNonWhiteChar = lp;			// force srcNonWhiteChar to point to 0
-		if (*srcNonWhiteChar || comlin) {	// non-empty source line turned into nothing
+		if (*srcNonWhiteChar || CurrentPass().blockCommentDepth) {	// non-empty source line turned into nothing
 			ListFile(true);					// or empty source inside comment-block -> "skipped"
 		} else {
 			ListFile();						// empty source line outside of block-comment -> "normal"

@@ -171,8 +171,8 @@ static aint lua_sj_calc(const char *str) {
 
 	// substitute defines + macro_args in the `str` first (preserve original global variables)
 	char* const oldSubstitutedLine = substitutedLine;
-	const int oldComlin = comlin;
-	comlin = 0;
+	const aint oldBlockCommentDepth = CurrentPass().blockCommentDepth;
+	CurrentPass().blockCommentDepth = 0;
 	char* tmp = nullptr, * tmp2 = nullptr;
 	if (sline[0]) {
 		tmp = STRDUP(sline);
@@ -204,7 +204,7 @@ static aint lua_sj_calc(const char *str) {
 		free(tmp2);
 	}
 	substitutedLine = oldSubstitutedLine;
-	comlin = oldComlin;
+	CurrentPass().blockCommentDepth = oldBlockCommentDepth;
 
 	removeLuaSourcePositions(positionsAdded);
 	return parseResult ? val : 0;
