@@ -252,7 +252,7 @@ static void lua_sj_warning(const char* message, const char* value = nullptr) {
 }
 
 static const char* lua_sj_get_define(const char* name, bool macro_args = false) {
-	const char* macro_res = (macro_args && macrolabp) ? CurrentPass().macroArgs.getverv(name) : nullptr;
+	const char* macro_res = (macro_args && CurrentPass().macroLabelPrefix) ? CurrentPass().macroArgs.getverv(name) : nullptr;
 	return macro_res ? macro_res : DefineTable.Get(name);
 }
 
@@ -326,9 +326,9 @@ static int32_t lua_sj_get_page_at(int32_t addr) {
 static bool lua_sj_set_device(const char* id, const aint ramtop = 0) {
 	int positionsAdded = addLuaSourcePositions();	// add known script positions to sourcePosStack vector
 	// refresh source position of first DEVICE directive (to make global-device detection work correctly)
-	if (1 == ++deviceDirectivesCount) {
+	if (1 == ++CurrentPass().deviceDirectivesCount) {
 		assert(!sourcePosStack.empty());
-		globalDeviceSourcePos = sourcePosStack.back();
+		CurrentPass().firstDeviceSourcePos = sourcePosStack.back();
 	}
 	// check for nullptr id??
 	bool result = SetDevice(id, ramtop);
@@ -363,7 +363,7 @@ static unsigned int lua_sj_get_word(unsigned int address) {
 }
 
 static const char* lua_sj_get_modules(void) {
-	return ModuleName;
+	return CurrentPass().moduleName;
 }
 
 static bool lua_zx_trdimage_create(const char* trdname, const char* label = nullptr) {

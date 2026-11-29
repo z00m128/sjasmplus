@@ -543,10 +543,11 @@ static void dirMODULE() {
 	LabelTable.SizeBoundary(CLabelTable::BOUNDARY_ALL);	// start of module is hard SIZEOF-boundary
 	char* n = GetID(lp);
 	if (n && (nullptr == STRCHR(n, '.'))) {
+		auto& moduleName = CurrentPass().moduleName;
 		CurrentPass().sourceBlockLevel += 2;
-		if (*ModuleName) STRCAT(ModuleName, LINEMAX-1-strlen(ModuleName), ".");
-		STRCAT(ModuleName, LINEMAX-1-strlen(ModuleName), n);
-		InitVorlab();	// reset non-local label to default "<modules>._"
+		if (moduleName[0]) STRCAT(moduleName, LINEMAX-1-strlen(moduleName), ".");
+		STRCAT(moduleName, LINEMAX-1-strlen(moduleName), n);
+		CurrentPass().ResetMainLabelPrefix();
 		if (IsSldExportActive()) {
 			WriteToSldFile(-1, CurAddress, 'L', ExportModuleToSld());
 		}
@@ -560,7 +561,8 @@ static void dirMODULE() {
 }
 
 static void dirENDMODULE() {
-	if (! *ModuleName) {
+	auto& moduleName = CurrentPass().moduleName;
+	if (!moduleName[0]) {
 		Error("ENDMODULE without MODULE");
 		return;
 	}
@@ -571,10 +573,10 @@ static void dirENDMODULE() {
 		WriteToSldFile(-1, CurAddress, 'L', ExportModuleToSld(true));
 	}
 	// remove last part of composite modules name
-	char* lastDot = strrchr(ModuleName, '.');
+	char* lastDot = strrchr(moduleName, '.');
 	if (lastDot)	*lastDot = 0;
-	else			*ModuleName = 0;
-	InitVorlab();	// reset non-local label to default "<modules>._"
+	else			moduleName[0] = 0;
+	CurrentPass().ResetMainLabelPrefix();
 }
 
 static void dirEND() {
@@ -2152,9 +2154,9 @@ static void dirDEFDEVICE() {
 
 static void dirDEVICE() {
 	// refresh source position of first DEVICE directive
-	if (1 == ++deviceDirectivesCount) {
+	if (1 == ++CurrentPass().deviceDirectivesCount) {
 		assert(!sourcePosStack.empty());
-		globalDeviceSourcePos = sourcePosStack.back();
+		CurrentPass().firstDeviceSourcePos = sourcePosStack.back();
 	}
 
 	char* id = GetID(lp);
@@ -2168,8 +2170,8 @@ static void dirDEVICE() {
 				ErrorInt("[DEVICE] valid range for RAMTOP is $5D00..$FFFF", ramtop); return;
 			}
 		}
-		// if (1 == deviceDirectivesCount && Device) -> device was already set globally, skip SetDevice
-		if (1 < deviceDirectivesCount || !Devices) {
+		// if (1 == deviceDirectivesCount && Devices) -> device was already set globally, skip SetDevice
+		if (1 < CurrentPass().deviceDirectivesCount || !Devices) {
 			if (!SetDevice(id, ramtop)) {
 				Error("[DEVICE] Invalid parameter", id, IF_FIRST);
 			}

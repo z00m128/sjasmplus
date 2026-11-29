@@ -33,6 +33,7 @@
 #include <chrono>
 #include <ctime>
 #include <optional>
+#include <string>
 
 static void PrintHelpMain() {
 	// Please keep help lines at most 79 characters long (cursor at column 88 after last char)
@@ -223,15 +224,14 @@ CDevice *Devices = nullptr;
 CDevice *Device = nullptr;
 CDevicePage *Page = nullptr;
 char* DeviceID = nullptr;
-TextFilePos globalDeviceSourcePos;
-aint deviceDirectivesCount = 0;
-static char* globalDeviceID = nullptr;
+static TextFilePos globalDeviceSourcePos;
+static std::string globalDeviceID;
 static aint globalDeviceZxRamTop = 0;
 
 // extend
 fullpath_p_t fileNameFull = nullptr;
 char* lp, line[LINEMAX], temp[LINEMAX], * bp;
-char sline[LINEMAX2], sline2[LINEMAX2], * substitutedLine, * eolComment, ModuleName[LINEMAX];
+char sline[LINEMAX2], sline2[LINEMAX2], * substitutedLine, * eolComment;
 
 SSource::SSource(SSource && src) {	// move constructor, "pick" the stdin pointer
 	memcpy(fname, src.fname, MAX_PATH);
@@ -263,14 +263,11 @@ bool IsLabelNotFound = false, IsSubstituting = false;
 int pass = 0, ErrorCount = 0, WarningCount = 0, IncludeLevel = -1;
 int StartAddress = -1;
 byte* MemoryPointer=NULL;
-int reglenwidth = 0;
 source_positions_t sourcePosStack;
 source_positions_t smartSmcLines;
-uint32_t maxlin = 0;
 aint CurAddress = 0, CompiledCurrentLine = 0;
 aint destlen = 0, size = -1L, comlin = 0;
 
-char* macrolabp = nullptr;
 CLabelTable LabelTable;
 CTemporaryLabelTable TemporaryLabelTable;
 CDefineTable DefineTable;
@@ -294,43 +291,23 @@ static void ReserveLabelKeywords() {
 
 static void InitPass() {
 	assert(sourcePosStack.empty());				// there's no source position [left] in the stack
-	assert(nullptr == macrolabp);
 	Relocation::InitPass();
 	Options::SSyntax::restoreSystemSyntax();	// release all stored syntax variants and reset to initial
-	uint32_t maxpow10 = 1;
-	reglenwidth = 0;
-	do {
-		++reglenwidth;
-		maxpow10 *= 10;
-		if (maxpow10 < 10) ExitASM(1);	// 32b overflow
-	} while (maxpow10 <= maxlin);
-	*ModuleName = 0;
-	InitVorlab();
 	CurAddress = 0;
 	CompiledCurrentLine = 0;
 	comlin = 0;
 	DefineTable.ResetFromScalarDefines(Options::CmdDefineTable);
 	TemporaryLabelTable.InitPass();
 
-	// reset "device" stuff + detect "global device" directive
-	if (globalDeviceID) {		// globalDeviceID detector has to trigger before every pass
-		free(globalDeviceID);
-		globalDeviceID = nullptr;
-	}
-	if (1 < pass && 1 == deviceDirectivesCount && Devices) {	// only single DEVICE used
-		globalDeviceID = STRDUP(Devices->ID);		// make it global for next pass
-		globalDeviceZxRamTop = Devices->ZxRamTop;
-	}
 	if (Devices) delete Devices;
 	Devices = Device = nullptr;
 	DeviceID = nullptr;
 	Page = nullptr;
-	deviceDirectivesCount = 0;
 	// resurrect "global" device here
-	if (globalDeviceID) {
+	if (!globalDeviceID.empty()) {
 		sourcePosStack.push_back(globalDeviceSourcePos);
-		if (!SetDevice(globalDeviceID, globalDeviceZxRamTop)) {		// manually tested (remove "!")
-			Error("Failed to re-initialize global device", globalDeviceID, FATAL);
+		if (!SetDevice(globalDeviceID.c_str(), globalDeviceZxRamTop)) {		// manually tested (remove "!")
+			Error("Failed to re-initialize global device", globalDeviceID.c_str(), FATAL);
 		}
 		sourcePosStack.pop_back();
 	}
@@ -357,12 +334,23 @@ static void InitPass() {
 	if (LASTPASS == pass) OpenExpFile();					// will not do anything if filename is empty
 }
 
+static void FinishPass() {
+	assert(nullptr == CurrentPass().macroLabelPrefix);
+	if (CurrentPass().moduleName[0]) Warning("ENDMODULE missing for module", CurrentPass().moduleName, W_PASS3);
+	UpdateListingLineNumberWidth(CurrentPass().maxSourceLine);
+
+	if (1 == CurrentPass().deviceDirectivesCount && Devices) {
+		globalDeviceID = Devices->ID;
+		globalDeviceZxRamTop = Devices->ZxRamTop;
+		globalDeviceSourcePos = CurrentPass().firstDeviceSourcePos;
+	} else {
+		globalDeviceID.clear();
+	}
+}
+
 static void FreeRAM() {
 	if (Devices) {
 		delete Devices;		Devices = nullptr;
-	}
-	if (globalDeviceID) {
-		free(globalDeviceID);	globalDeviceID = nullptr;
 	}
 	for (CDeviceDef* deviceDef : DefDevices) delete deviceDef;
 	DefDevices.clear();
@@ -818,6 +806,7 @@ int main(int argc, char* argv[]) {
 			repeats.pop();
 		}
 
+		FinishPass();
 		if (Options::OutputVerbosity <= OV_ALL) {
 			_CERR "Pass " _CMDL pass _CMDL " complete (" _CMDL ErrorCount _CMDL " errors)" _ENDL;
 		}

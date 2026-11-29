@@ -35,6 +35,7 @@ dirModule_basics.asm(28): error: ENDMODULE without MODULE
 31    0005 00           Fn2:        nop
 32    0006
 # file closed: dirModule_basics.asm
+error: ENDMODULE missing for module: missingEndModule
 
 Value    Label
 ------ - -----------------------------------------------------------
@@ -50,4 +51,3 @@ Value    Label
 0x0003 X module1.nestedModule.Fn1.n.local1
 0x0004 X NonLocal2
 0x0004 X NonLocal2.local2
-error: ENDMODULE missing for module: missingEndModule

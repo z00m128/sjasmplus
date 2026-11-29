@@ -64,8 +64,6 @@ enum EStructureMembers {
 
 struct SLabelTableEntry;
 
-extern std::string vorlab;
-void InitVorlab();
 char* ValidateLabel(bool & isLocal, const char* naam, bool setNameSpace, bool ignoreCharAfter = false);
 char* ValidateLabel(const char* naam, bool setNameSpace, bool ignoreCharAfter = false);
 char* ExportLabelToSld(const char* naam, const SLabelTableEntry* label);

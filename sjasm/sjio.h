@@ -77,6 +77,7 @@ void NewDest(const std::filesystem::path & newfilename, int mode = OUTPUT_TRUNCA
 bool FileExists(const std::filesystem::path & file_name);
 bool FileExistsCstr(const char* filename);
 FILE* GetListingFile();
+void UpdateListingLineNumberWidth(uint32_t maxSourceLine);
 void PrepareListLine(char* buffer, aint hexadd, bool markReplay = false);
 void ListFile(bool showAsSkipped = false);
 void ListSilentOrExternalEmits();

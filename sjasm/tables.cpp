@@ -50,11 +50,9 @@ void TextFilePos::nextSegment(bool endsWithColon, size_t advanceColumns) {
 	else				colEnd = 0;
 }
 
-std::string vorlab;
-
-void InitVorlab() {
-	if (ModuleName[0]) {
-		vorlab = ModuleName; vorlab += "._";
+void CPassContext::ResetMainLabelPrefix() {
+	if (moduleName[0]) {
+		vorlab = moduleName; vorlab += "._";
 	} else {
 		vorlab = "_";
 	}
@@ -77,8 +75,9 @@ char* ValidateLabel(bool & local, const char* naam, bool setNameSpace, bool igno
 		setNameSpace = false;
 		++naam;
 	}
+	const char* macroLabelPrefix = CurrentPass().macroLabelPrefix;
 	// check if local label defined inside macro wants to become non-macro local label
-	const bool escMacro = setNameSpace && macrolabp && ('@' == naam[0]) && ('.' == naam[1]);
+	const bool escMacro = setNameSpace && macroLabelPrefix && ('@' == naam[0]) && ('.' == naam[1]);
 	if (escMacro) ++naam;			// such extra "@" is consumed right here and only '.' is left
 	// regular single prefix case in other use cases
 	const bool global = ('@' == *naam);
@@ -89,8 +88,10 @@ char* ValidateLabel(bool & local, const char* naam, bool setNameSpace, bool igno
 		return nullptr;
 	}
 	if (global || local) ++naam;	// single modifier is parsed
-	const bool inMacro = !escMacro && local && macrolabp;
-	const bool inModule = !inMacro && !global && !local && ModuleName[0];
+	const bool inMacro = !escMacro && local && macroLabelPrefix;
+	const auto& moduleName = CurrentPass().moduleName;
+	auto& vorlab = CurrentPass().vorlab;
+	const bool inModule = !inMacro && !global && !local && moduleName[0];
 	// check all chars of label
 	const char* np = naam;
 	while (islabchar(*np)) ++np;
@@ -103,18 +104,18 @@ char* ValidateLabel(bool & local, const char* naam, bool setNameSpace, bool igno
 	// calculate expected length of fully qualified label name
 	int labelLen = (np - naam), truncateAt = LABMAX;
 	if (LABMAX < labelLen) Error("Label too long", naam, IF_FIRST);	// non-fatal error, will truncate it
-	if (inMacro) labelLen += 1 + strlen(macrolabp);
+	if (inMacro) labelLen += 1 + strlen(macroLabelPrefix);
 	else if (local) labelLen += 1 + vorlab.size();
-	if (inModule) labelLen += 1 + strlen(ModuleName);
+	if (inModule) labelLen += 1 + strlen(moduleName);
 	// build fully qualified label name (in newly allocated memory buffer, with precise length)
 	char* const label = new char[1+labelLen];
 	if (nullptr == label) ErrorOOM();
 	label[0] = 0;
 	if (inModule) {		// false when `local` so doesn't double with vorlab content
-		STRCAT(label, labelLen, ModuleName);		STRCAT(label, 2, ".");
+		STRCAT(label, labelLen, moduleName);		STRCAT(label, 2, ".");
 	}
 	if (inMacro) {
-		STRCAT(label, labelLen, macrolabp);			STRCAT(label, 2, ">");
+		STRCAT(label, labelLen, macroLabelPrefix);	STRCAT(label, 2, ">");
 	} else if (local) {
 		STRCAT(label, labelLen, vorlab.c_str());	STRCAT(label, 2, ".");
 	}
@@ -140,31 +141,34 @@ char* ExportLabelToSld(const char* naam, const SLabelTableEntry* label) {
 	// check if this is setting namespace
 	bool setNameSpace = ('!' != *naam);
 	if (!setNameSpace) ++naam;
+	const char* macroLabelPrefix = CurrentPass().macroLabelPrefix;
 	// check if local label defined inside macro wants to become non-macro local label
-	const bool escMacro = setNameSpace && macrolabp && ('@' == naam[0]) && ('.' == naam[1]);
+	const bool escMacro = setNameSpace && macroLabelPrefix && ('@' == naam[0]) && ('.' == naam[1]);
 	if (escMacro) ++naam;			// such extra "@" is consumed right here and only '.' is left
 	assert(isLabelStart(naam));		// this should be called only when ValidateLabel did succeed
 	const bool global = '@' == *naam;
 	const bool local = '.' == *naam;
 	if (global || local) ++naam;	// single modifier is parsed
-	const auto modNameSz = strlen(ModuleName);
-	const bool inMacro = !escMacro && local && macrolabp;
-	// struct def full name "@" global marker is not part of "naam" here, deduct it from matching against ModuleName (if any)
-	const bool globalStructDef = (label->traits & LABEL_IS_STRUCT_D) && (strncmp(ModuleName, naam, modNameSz) || ('.' != naam[modNameSz]));
+	const auto& moduleName = CurrentPass().moduleName;
+	const auto& vorlab = CurrentPass().vorlab;
+	const auto modNameSz = strlen(moduleName);
+	const bool inMacro = !escMacro && local && macroLabelPrefix;
+	// struct def full name "@" global marker is not part of "naam" here, deduct it from matching against moduleName (if any)
+	const bool globalStructDef = (label->traits & LABEL_IS_STRUCT_D) && (strncmp(moduleName, naam, modNameSz) || ('.' != naam[modNameSz]));
 	const bool inModule = !inMacro && !global && modNameSz && !globalStructDef;
 	const bool isStructLabel = (label->traits & (LABEL_IS_STRUCT_D|LABEL_IS_STRUCT_E));
 	// build fully qualified SLD info
 	sldLabelExport[0] = 0;
 	// module part
-	if (inModule) STRCAT(sldLabelExport, LINEMAX, ModuleName);
+	if (inModule) STRCAT(sldLabelExport, LINEMAX, moduleName);
 	STRCAT(sldLabelExport, 2, ",");
 	// main label part (the `vorlab` is already the current label, if it was main label)
 	// except for structure labels: the inner ones don't "set namespace" == vorlab, use "naam" then
 	// (but only if the main label of structure itself is not local, if it's local, use vorlab)
-	const char* mainLabel = isStructLabel && !local ? naam : inMacro ? macrolabp : vorlab.data();
+	const char* mainLabel = isStructLabel && !local ? naam : inMacro ? macroLabelPrefix : vorlab.data();
 	if (!setNameSpace) mainLabel = naam;
 	if ((vorlab.data() == mainLabel || isStructLabel) && modNameSz) {	// vorlab may contain module part, skip it then
-		if (0 == strncmp(ModuleName, mainLabel, modNameSz)) mainLabel += modNameSz + 1;
+		if (0 == strncmp(moduleName, mainLabel, modNameSz)) mainLabel += modNameSz + 1;
 	}
 	STRCAT(sldLabelExport, LABMAX, mainLabel);
 	STRCAT(sldLabelExport, 2, ",");
@@ -186,8 +190,9 @@ char* ExportLabelToSld(const char* naam, const SLabelTableEntry* label) {
 }
 
 char* ExportModuleToSld(bool endModule) {
-	assert(ModuleName[0]);
-	STRNCPY(sldLabelExport, 2*LINEMAX, ModuleName, LINEMAX);
+	const auto& moduleName = CurrentPass().moduleName;
+	assert(moduleName[0]);
+	STRNCPY(sldLabelExport, 2*LINEMAX, moduleName, LINEMAX);
 	STRCAT(sldLabelExport, LINEMAX-1, endModule ? ",,,+endmod" : ",,,+module");
 	return sldLabelExport;
 }
@@ -207,8 +212,8 @@ static SLabelTableEntry* SearchLabel(char*& p, bool setUsed, /*out*/ std::unique
 	// find the label entry in the label table (for local macro labels it has to try all sub-parts!)
 	// then regular full label has to be tried
 	// and if it's regular non-local in module, then variant w/o current module has to be tried
-	bool inMacro = local && macrolabp;		// not just inside macro, but should be prefixed
-	const int modNameLen = strlen(ModuleName);
+	bool inMacro = local && CurrentPass().macroLabelPrefix;	// not just inside macro, but should be prefixed
+	const int modNameLen = strlen(CurrentPass().moduleName);
 	const char *findName = fullName.get();
 	SLabelTableEntry* undefinedLabelEntry = nullptr;
 	SLabelTableEntry* labelEntry = nullptr;
@@ -228,7 +233,7 @@ static SLabelTableEntry* SearchLabel(char*& p, bool setUsed, /*out*/ std::unique
 			// if no more outer macros, try module+non-local prefix with the original local label
 			if ('>' == *findName++) {
 				inMacro = false;
-				STRCAT(temp, LABMAX-1, vorlab.c_str()); STRCAT(temp, 2, ".");
+				STRCAT(temp, LABMAX-1, CurrentPass().vorlab.c_str()); STRCAT(temp, 2, ".");
 				STRCAT(temp, LABMAX-1, findName);
 				findName = temp;
 			}
@@ -895,10 +900,10 @@ void CMacroTable::Add(const char* nnaam, char*& p) {
 	}
 }
 
-static int FailMacroEmit(char* omacrolabp, CDefineTableEntry* odefs, const char* msg, const char* arg, EStatus type = SUPPRESS) {
+static int FailMacroEmit(const char* outerMacroLabelPrefix, CDefineTableEntry* odefs, const char* msg, const char* arg, EStatus type = SUPPRESS) {
 	Error(msg, arg, type);
 	CurrentPass().macroArgs.setdefs(odefs);
-	macrolabp = omacrolabp;
+	CurrentPass().macroLabelPrefix = outerMacroLabelPrefix;
 	return 1;
 }
 
@@ -916,12 +921,13 @@ int CMacroTable::Emit(char* naam, char*& p) {
 	// "naam" aliases the shared GetID buffer, so use the stable macro name from the table for any error message issued after we call GetID again
 	const char* macName = mac_it->first.c_str();
 	auto& macroArgs = CurrentPass().macroArgs;
-	char* omacrolabp = macrolabp;
+	auto& macroLabelPrefix = CurrentPass().macroLabelPrefix;
+	const char* outerMacroLabelPrefix = macroLabelPrefix;
 	char labnr[LINEMAX], ml[LINEMAX];
 	SPRINTF1(labnr, LINEMAX, "%d", CurrentPass().nextMacroExpansionSerial());
-	macrolabp = labnr;
-	if (omacrolabp) {
-		STRCAT(macrolabp, LINEMAX-1, "."); STRCAT(macrolabp, LINEMAX-1, omacrolabp);
+	macroLabelPrefix = labnr;
+	if (outerMacroLabelPrefix) {
+		STRCAT(labnr, LINEMAX-1, "."); STRCAT(labnr, LINEMAX-1, outerMacroLabelPrefix);
 	} else {
 		macroArgs.ReInit();
 	}
@@ -935,18 +941,18 @@ int CMacroTable::Emit(char* naam, char*& p) {
 		if (isNamed) {							// all arguments must be either named or not depending on first one
 			argName = GetID(p);
 			if (!argName || SkipBlanks(p) || '=' != p[0] || '=' == p[1]) {
-				return FailMacroEmit(omacrolabp, odefs, "Named arguments must be used for all parameters or none", macName);
+				return FailMacroEmit(outerMacroLabelPrefix, odefs, "Named arguments must be used for all parameters or none", macName);
 			}
 			if (!CStringsList::contains(mac_it->second.args, argName)) {	// scan whole list, named args can be shuffled
-				return FailMacroEmit(omacrolabp, odefs, "Invalid named argument", argName);
+				return FailMacroEmit(outerMacroLabelPrefix, odefs, "Invalid named argument", argName);
 			}
 			if (!named_args_seen.emplace(argName).second) {
-				return FailMacroEmit(omacrolabp, odefs, "Duplicate named argument", argName);
+				return FailMacroEmit(outerMacroLabelPrefix, odefs, "Duplicate named argument", argName);
 			}
 			++p;								// advance over '='
 		} else {
 			if (IsNamedMacroArg(p)) {
-				return FailMacroEmit(omacrolabp, odefs, "Named arguments must be used for all parameters or none", macName);
+				return FailMacroEmit(outerMacroLabelPrefix, odefs, "Named arguments must be used for all parameters or none", macName);
 			}
 			argName = a->string;				// implicit name of arg comes from definition list
 		}
@@ -954,13 +960,13 @@ int CMacroTable::Emit(char* naam, char*& p) {
 		char* val_buf = ml;
 		const bool lastArg = (nullptr == a->next);
 		if (!GetMacroArgumentValue(p, val_buf) || (!lastArg && !comma(p))) {
-			return FailMacroEmit(omacrolabp, odefs, "Not enough arguments for macro", macName);
+			return FailMacroEmit(outerMacroLabelPrefix, odefs, "Not enough arguments for macro", macName);
 		}
 		macroArgs.AddMacro(argName, ml);
 		a = a->next;
 	}
 	if (!SkipBlanks(p)) {
-		return FailMacroEmit(omacrolabp, odefs, "Too many arguments for macro", macName);
+		return FailMacroEmit(outerMacroLabelPrefix, odefs, "Too many arguments for macro", macName);
 	}
 	// arguments parsed, emit the macro lines and parse them
 	lp = p;
@@ -989,7 +995,7 @@ int CMacroTable::Emit(char* naam, char*& p) {
 	STRCPY(line, LINEMAX, ml);
 	replays.pop();
 	macroArgs.setdefs(odefs);
-	macrolabp = omacrolabp;
+	macroLabelPrefix = outerMacroLabelPrefix;
 	--CurrentPass().replayDepth;
 	CurrentPass().skipNextListing = true;
 	return 2;
@@ -1386,9 +1392,10 @@ CStructure* CStructureTable::Add(const char* naam, int offset) {
 }
 
 CStructure* CStructureTable::zoek(const char* naam, int gl) {
+	const auto& moduleName = CurrentPass().moduleName;
 	char sn[LINEMAX], * sp;
 	sn[0] = 0;
-	const char* prependNS = gl ? nullptr : ('.' == naam[0]) ? vorlab.c_str() : ModuleName[0] ? ModuleName : nullptr;
+	const char* prependNS = gl ? nullptr : ('.' == naam[0]) ? CurrentPass().vorlab.c_str() : moduleName[0] ? moduleName : nullptr;
 	if (prependNS) {
 		STRCPY(sn, LINEMAX-2, prependNS);
 		if ('.' != naam[0]) STRCAT(sn, 2, ".");
@@ -1400,8 +1407,8 @@ CStructure* CStructureTable::zoek(const char* naam, int gl) {
 		if (!strcmp(sp, p->naam)) return p;
 		p = p->next;
 	}
-	if (gl || ! *ModuleName) return NULL;
-	sp += 1 + strlen(ModuleName); p = strs[(*sp)&127];
+	if (gl || !moduleName[0]) return NULL;
+	sp += 1 + strlen(moduleName); p = strs[(*sp)&127];
 	while (p) {
 		if (!strcmp(sp, p->naam)) return p;
 		p = p->next;

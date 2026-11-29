@@ -555,7 +555,7 @@ static bool ReplaceDefineInternal(char* lp, char* const nl) {
 			nid = GrowSubId(lp);		// grow the current sub-id part by part, checking each combination for substitution
 			// defines/macro arguments can substitute in the middle of ID only if they don't start with underscore
 			const bool canSubstituteInside = '_' != nid[0] || nextSubIdLp == wholeIdLp;
-			if (macrolabp && canSubstituteInside && (ver = CurrentPass().macroArgs.getverv(nid))) {
+			if (CurrentPass().macroLabelPrefix && canSubstituteInside && (ver = CurrentPass().macroArgs.getverv(nid))) {
 				dr = 2;			// macro argument substitution is possible
 			} else if (!isDefDir && canSubstituteInside && (ver = DefineTable.Get(nid))) {
 				dr = 1;			// DEFINE substitution is possible
@@ -700,9 +700,7 @@ static int ParseCppLineDirective(char* p) {
 		return 0;
 	}
 	while (p[0] && isdigit(p[0])) ++p;		// skip the linenum digits and look for filename
-	// update maxlin for Listing with new max value
-	maxlin = std::max(maxlin, sourcePosStack.back().line);
-	maxlin = std::max(maxlin, static_cast<uint32_t>(linenum));
+	CurrentPass().maxSourceLine = std::max({CurrentPass().maxSourceLine, sourcePosStack.back().line, static_cast<uint32_t>(linenum)});
 	ListFile(true);							// list this early, before sourcePosStack is affected
 	CurrentPass().skipNextListing = true;
 	if (White(p[0]) && !SkipBlanks(p)) {	// optional fake filename may follow, try to parse it

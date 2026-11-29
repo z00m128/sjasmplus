@@ -126,8 +126,6 @@ extern CDevice *Devices;
 extern CDevice *Device;
 extern CDevicePage *Page;
 extern char* DeviceID;
-extern TextFilePos globalDeviceSourcePos;
-extern aint deviceDirectivesCount;
 
 //*current* full file name (used as full for CurSourcePos when `--fullpath`)
 //content at this pointer is immutable and valid till assembler exits, so you can archive/reuse it
@@ -136,7 +134,7 @@ extern fullpath_p_t fileNameFull;
 
 // extend
 extern char* lp, line[LINEMAX], temp[LINEMAX], * bp;
-extern char sline[LINEMAX2], sline2[LINEMAX2], * substitutedLine, * eolComment, ModuleName[LINEMAX];
+extern char sline[LINEMAX2], sline2[LINEMAX2], * substitutedLine, * eolComment;
 // the "substitutedLine" may be overriden to point back to un-substituted line, it's only "decorative" for Listing purposes
 
 typedef struct SSource {
@@ -166,21 +164,28 @@ public:
 	int replayDepth = 0;
 	int listAddress = 0;
 	aint lastListedLine = -1;
+	uint32_t maxSourceLine = 0;
 	EEncoding sourceEncoding = ENCWIN;
 	EDispMode dispMode = DISP_NONE;
 	int dispAddress = 0;
 	int dispPageNum = LABEL_PAGE_UNDEFINED;
+	aint deviceDirectivesCount = 0;
+	TextFilePos firstDeviceSourcePos;
 	CMacroTable macros;
 	CMacroDefineTable macroArgs;
+	const char* macroLabelPrefix = nullptr;
 	CStructureTable structures;
 	std::stack<SRepeatStack> repeats;
 	std::stack<CStringsList*> replays;
 	source_positions_t::size_type smartSmcIndex = 0;
 	aint sldSwapSrcPos = 0;
 	aint sourceBlockLevel = -2;
+	char moduleName[LINEMAX]{};
+	std::string vorlab = "_";
 	std::string lastParsedLabel;
 	aint lastParsedLabelLine = 0;
 
+	void ResetMainLabelPrefix();
 	aint nextPredefinedCounter() { return predefinedCounter++; }
 	int nextMacroExpansionSerial() { return macroExpansionSerial++; }
 };
@@ -191,14 +196,10 @@ extern bool IsLabelNotFound, IsSubstituting;
 extern int pass, ErrorCount, WarningCount, IncludeLevel;
 extern int StartAddress;
 extern byte* MemoryPointer;
-extern int reglenwidth;
 extern source_positions_t sourcePosStack;
 extern source_positions_t smartSmcLines;
-extern uint32_t maxlin;
 extern aint CurAddress, CompiledCurrentLine;
 extern aint destlen, size, comlin;
-
-extern char* macrolabp;
 
 void ExitASM(int p);
 

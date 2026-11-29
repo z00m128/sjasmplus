@@ -310,6 +310,13 @@ void PrintHexAlt(char*& dest, aint value)
 }
 
 static char pline[4*LINEMAX];
+static int listingLineNumberWidth = 1;
+
+void UpdateListingLineNumberWidth(uint32_t maxSourceLine) {
+	int width = 1;
+	for (uint32_t threshold = 10; width < 5 && threshold <= maxSourceLine; threshold *= 10) ++width;
+	listingLineNumberWidth = std::max(listingLineNumberWidth, width);
+}
 
 // buffer must be at least 4*LINEMAX chars long
 void PrepareListLine(char* buffer, aint hexadd, bool markReplay)
@@ -320,11 +327,10 @@ void PrepareListLine(char* buffer, aint hexadd, bool markReplay)
 	////////////////////////////////////////////////////
 
 	int digit = ' ';
-	int linewidth = reglenwidth;
+	const int linewidth = listingLineNumberWidth;
 	uint32_t currentLine = sourcePosStack.at(IncludeLevel).line;
 	aint linenumber = currentLine % 10000;
-	if (5 <= linewidth) {		// five-digit number, calculate the leading "digit"
-		linewidth = 5;
+	if (5 == linewidth) {		// five-digit number, calculate the leading "digit"
 		digit = currentLine / 10000 + '0';
 		if (digit > '~') digit = '~';
 		if (currentLine >= 10000) linenumber += 10000;
@@ -679,7 +685,7 @@ void OpenFile(fullpath_ref_t nfilename, stdin_log_t* fStdinLog)
 
 	--IncludeLevel;
 
-	maxlin = std::max(maxlin, sourcePosStack.back().line);
+	CurrentPass().maxSourceLine = std::max(CurrentPass().maxSourceLine, sourcePosStack.back().line);
 	sourcePosStack.pop_back();
 	fileNameFull = oFileNameFull;
 
@@ -1066,11 +1072,6 @@ bool FileExistsCstr(const char* file_name) {
 }
 
 void Close() {
-	if (*ModuleName) {
-		Warning("ENDMODULE missing for module", ModuleName, W_ALL);
-		*ModuleName = 0;
-	}
-
 	CloseDest();
 	CloseTapFile();
 	if (FP_ExportFile != NULL) {

@@ -24,7 +24,6 @@ TEST(SjIo_PrepareListLine) {
 	// setup global state of assembler enough to make PrepareListLine work
 	strcpy(line, "");
 	substitutedLine = line;
-	reglenwidth = 1;
 	assert(sourcePosStack.empty());
 	for (int inclevel = 11; inclevel--; ) sourcePosStack.push_back(TextFilePos());
 	IncludeLevel = 0;
@@ -43,7 +42,7 @@ TEST(SjIo_PrepareListLine) {
 	PrepareListLine(listBuf, 0x1234);
 	CHECK_EQUAL("2+++++1234              ", listBuf);
 
-	reglenwidth = 7;
+	UpdateListingLineNumberWidth(10000);
 	IncludeLevel = 0;
 	sourcePosStack[IncludeLevel].line = 2;
 	PrepareListLine(listBuf, 0xFEDC);
@@ -84,9 +83,8 @@ TEST(SjIo_PrepareListLine) {
 	PrepareListLine(listBuf, 0xFEDC);
 	CHECK_EQUAL("~9999+FEDC              ", listBuf);
 
-	// reglenwidth = 5 (maxpow10 = 100000, lines up to 99999)
 	IncludeLevel = 0;
-	reglenwidth = 5;
+	UpdateListingLineNumberWidth(9999);
 	sourcePosStack[IncludeLevel].line = 9999;
 	PrepareListLine(listBuf, 0xEDCB);
 	CHECK_EQUAL(" 9999 EDCB              ", listBuf);
@@ -97,8 +95,7 @@ TEST(SjIo_PrepareListLine) {
 	PrepareListLine(listBuf, 0xEDCB);
 	CHECK_EQUAL("99999 EDCB              ", listBuf);
 
-	// reglenwidth = 6 (maxpow10 = 1000000, lines up to 999999) (first truncated one)
-	reglenwidth = 6;
+	UpdateListingLineNumberWidth(UINT32_MAX);
 	sourcePosStack[IncludeLevel].line = 99999;
 	PrepareListLine(listBuf, 0xEDCB);
 	CHECK_EQUAL("99999 EDCB              ", listBuf);
