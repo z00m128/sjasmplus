@@ -97,6 +97,7 @@ void OpenList();
 
 void OpenUnrealList();
 void ReadBufLine(bool Parse = true, bool SplitByColon = true);
+void SetDestinationSize(aint requestedSize);
 void CloseDest();
 void CloseTapFile();
 void OpenTapFile(const std::filesystem::path & tapename, int flagbyte);

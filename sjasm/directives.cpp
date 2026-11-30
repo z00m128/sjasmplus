@@ -600,8 +600,7 @@ static void dirSIZE() {
 		return;
 	}
 	if (LASTPASS != pass) return;	// only active during final pass
-	if (-1L == size) size = val;	// first time set
-	else if (size != val) ErrorInt("[SIZE] Different size than previous", size);	// just check it's same
+	SetDestinationSize(val);
 }
 
 static void dirINCBIN() {

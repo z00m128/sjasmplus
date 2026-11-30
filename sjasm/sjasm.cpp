@@ -264,7 +264,7 @@ int StartAddress = -1;
 byte* MemoryPointer=NULL;
 source_positions_t sourcePosStack;
 source_positions_t smartSmcLines;
-aint CompiledCurrentLine = 0, destlen = 0, size = -1L;
+aint CompiledCurrentLine = 0;
 
 CLabelTable LabelTable;
 CTemporaryLabelTable TemporaryLabelTable;

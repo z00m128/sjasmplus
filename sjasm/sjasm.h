@@ -201,7 +201,7 @@ extern int StartAddress;
 extern byte* MemoryPointer;
 extern source_positions_t sourcePosStack;
 extern source_positions_t smartSmcLines;
-extern aint CompiledCurrentLine, destlen, size;
+extern aint CompiledCurrentLine;
 
 void ExitASM(int p);
 

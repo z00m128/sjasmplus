@@ -258,6 +258,9 @@ void resolveRelocationAndSmartSmc(const aint immediateOffset, Relocation::EType 
 	smartSmc.colBegin = immediateOffset;
 }
 
+static aint destlen = 0;
+static aint destinationSize = -1;
+
 void WriteDest() {
 	if (!WBLength) {
 		return;
@@ -946,22 +949,27 @@ static void OpenDefaultList(fullpath_ref_t inputFile) {
 	OpenListImp(listName);
 }
 
+void SetDestinationSize(aint requestedSize) {
+	if (-1 == destinationSize) destinationSize = requestedSize;
+	else if (destinationSize != requestedSize) ErrorInt("[SIZE] Different size than previous", destinationSize);
+}
+
 void CloseDest() {
 	// Flush buffer before any other operations
 	WriteDest();
 	// does main output file exist? (to close it)
 	if (FP_Output == NULL) return;
 	// pad to desired size (and check for exceed of it)
-	if (size != -1L) {
-		if (destlen > size) {
-			ErrorInt("File exceeds 'size' by", destlen - size);
+	if (destinationSize != -1) {
+		if (destlen > destinationSize) {
+			ErrorInt("File exceeds 'size' by", destlen - destinationSize);
 		}
 		memset(WriteBuffer, 0, DESTBUFLEN);
-		while (destlen < size) {
-			WBLength = std::min(aint(DESTBUFLEN), size-destlen);
+		while (destlen < destinationSize) {
+			WBLength = std::min(aint(DESTBUFLEN), destinationSize-destlen);
 			WriteDest();
 		}
-		size = -1L;
+		destinationSize = -1;
 	}
 	fclose(FP_Output);
 	FP_Output = NULL;
