@@ -133,7 +133,7 @@ static void dirDZ() {
 static void dirDP() {
 	// calculate size of the string by subtracting current address + 1 from value of helper temporary label
 	const auto endLabel = TemporaryLabelTable.seekForward(DP_HELPER_LABEL);
-	const aint dpSize = (nullptr != endLabel) ? (endLabel->value - (CurAddress + 1)) : 0;
+	const aint dpSize = (nullptr != endLabel) ? (endLabel->value - (CurrentPass().CurAddress + 1)) : 0;
 	if ((LASTPASS == pass) && (nullptr == endLabel)) Error("dirDP(): please, contact the author of this program.", nullptr, FATAL);
 	if (dpSize < 0 || 255 < dpSize) ErrorInt("[DP] String length outside 0..255", dpSize, SUPPRESS);
 	EmitByte(dpSize);											// emit the size byte
@@ -313,6 +313,7 @@ static void dirORG() {
 	// crop (with warning) address in device or non-longptr mode to 16bit address range
 	if ((DeviceID || !Options::IsLongPtr) && !check16u(val)) val &= 0xFFFF;
 	// warn about jump in address in raw/output mode
+	auto& CurAddress = CurrentPass().CurAddress;
 	if (DidWriteOutputByte() && (CurAddress != val)) {
 		WarningById(W_FILE_ORG, val - CurAddress);
 	}
@@ -325,11 +326,11 @@ static void dirORG() {
 	}
 	// emit warning when current slot does not cover address used for ORG
 	auto slot = Device->GetCurrentSlot();
-	if ((CurAddress < slot->Address || slot->Address + slot->Size <= CurAddress)) {
+	if ((CurrentPass().CurAddress < slot->Address || slot->Address + slot->Size <= CurrentPass().CurAddress)) {
 		char warnTxt[LINEMAX];
 		SPRINTF4(warnTxt, LINEMAX,
 					"address 0x%04X vs slot %d range 0x%04X..0x%04X",
-					CurAddress, Device->GetCurrentSlotNum(), slot->Address, slot->Address + slot->Size - 1);
+					CurrentPass().CurAddress, Device->GetCurrentSlotNum(), slot->Address, slot->Address + slot->Size - 1);
 		WarningById(W_ORG_PAGE, warnTxt);
 	}
 	dirPageImpl("ORG");
@@ -340,7 +341,7 @@ void dirOrgOnlyAddr(aint address) {
 	if (DISP_NONE == CurrentPass().dispMode) LabelTable.SizeBoundary(CLabelTable::BOUNDARY_ALL);	// ORG is hard SIZEOF-boundary (even for same address)
 	// crop (with warning) address in device or non-longptr mode to 16bit address range
 	if ((DeviceID || !Options::IsLongPtr) && !check16u(address)) address &= 0xFFFF;
-	CurAddress = address;
+	CurrentPass().CurAddress = address;
 	if (DISP_NONE != CurrentPass().dispMode) WarningById(W_DISPLACED_ORG);
 	if (DeviceID) Device->CheckPage(CDevice::CHECK_RESET);
 }
@@ -383,8 +384,8 @@ static void dirDISP() {
 	// crop (with warning) address in device or non-longptr mode to 16bit address range
 	if ((DeviceID || !Options::IsLongPtr) && !check16u(valAdr)) valAdr &= 0xFFFF;
 	// everything is valid, switch to DISP mode (dispPageNum is already set above)
-	CurrentPass().dispAddress = CurAddress;
-	CurAddress = valAdr;
+	CurrentPass().dispAddress = CurrentPass().CurAddress;
+	CurrentPass().CurAddress = valAdr;
 	CurrentPass().dispMode = Relocation::type ? DISP_INSIDE_RELOCATE : DISP_ACTIVE;
 }
 
@@ -402,7 +403,7 @@ static void dirENT() {
 		Error("The DISP block did start inside of relocation block, can't end outside of it");
 		return;
 	}
-	CurAddress = CurrentPass().dispAddress;
+	CurrentPass().CurAddress = CurrentPass().dispAddress;
 	CurrentPass().dispMode = DISP_NONE;
 	CurrentPass().dispPageNum = LABEL_PAGE_UNDEFINED;
 }
@@ -487,11 +488,11 @@ static void dirMMU() {
 		Device->GetSlot(slotN)->Option = slotOpt;	// resets whole range to NONE when range
 	}
 	// wrap output addresses back into 64ki address space, it's essential for MMU functionality
-	if (DISP_NONE != CurrentPass().dispMode) CurrentPass().dispAddress &= 0xFFFF; else CurAddress &= 0xFFFF;
+	if (DISP_NONE != CurrentPass().dispMode) CurrentPass().dispAddress &= 0xFFFF; else CurrentPass().CurAddress &= 0xFFFF;
 	// set explicit ORG address if the third argument was provided
 	if (0 <= address) {
 		LabelTable.SizeBoundary(CLabelTable::BOUNDARY_ALL);	// ORG is hard SIZEOF-boundary (even for same address)
-		CurAddress = address;
+		CurrentPass().CurAddress = address;
 		if (DISP_NONE != CurrentPass().dispMode) {
 			WarningById(W_DISPLACED_ORG);
 		}
@@ -533,7 +534,7 @@ static void dirALIGN() {
 	ParseAlignArguments(lp, val, fill);
 	if (-1 == val) val = 4;
 	// calculate how many bytes has to be filled to reach desired alignment
-	aint len = (~CurAddress + 1) & (val - 1);
+	aint len = (~CurrentPass().CurAddress + 1) & (val - 1);
 	if (len < 1) return;		// nothing to fill, already aligned
 	if (-1 == fill) EmitBlock(0, len, true);
 	else			EmitBlock(fill, len, false);
@@ -549,7 +550,7 @@ static void dirMODULE() {
 		STRCAT(moduleName, LINEMAX-1-strlen(moduleName), n);
 		CurrentPass().ResetMainLabelPrefix();
 		if (IsSldExportActive()) {
-			WriteToSldFile(-1, CurAddress, 'L', ExportModuleToSld());
+			WriteToSldFile(-1, CurrentPass().CurAddress, 'L', ExportModuleToSld());
 		}
 	} else {
 		if (n) {
@@ -570,7 +571,7 @@ static void dirENDMODULE() {
 	LabelTable.SizeBoundary(CLabelTable::BOUNDARY_MAIN);
 	CurrentPass().sourceBlockLevel -= 2;
 	if (IsSldExportActive()) {
-		WriteToSldFile(-1, CurAddress, 'L', ExportModuleToSld(true));
+		WriteToSldFile(-1, CurrentPass().CurAddress, 'L', ExportModuleToSld(true));
 	}
 	// remove last part of composite modules name
 	char* lastDot = strrchr(moduleName, '.');
@@ -1333,7 +1334,7 @@ static void dirSETBREAKPOINT() {
 		SkipToEol(lp);
 		return;
 	}
-	aint val = CurAddress;
+	aint val = CurrentPass().CurAddress;
 	delim_string_t delimTxt = {};
 	if (!SkipBlanks(lp) && (DT_NONE == DelimiterAnyBegins(lp, false))) {	// not a condition, parse as address
 		if (!ParseExpressionNoSyntaxError(lp, val)) {

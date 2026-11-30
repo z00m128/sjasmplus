@@ -167,6 +167,7 @@ public:
 	uint32_t maxSourceLine = 0;
 	EEncoding sourceEncoding = ENCWIN;
 	aint blockCommentDepth = 0;
+	aint CurAddress = 0;
 	EDispMode dispMode = DISP_NONE;
 	int dispAddress = 0;
 	int dispPageNum = LABEL_PAGE_UNDEFINED;
@@ -199,8 +200,7 @@ extern int StartAddress;
 extern byte* MemoryPointer;
 extern source_positions_t sourcePosStack;
 extern source_positions_t smartSmcLines;
-extern aint CurAddress, CompiledCurrentLine;
-extern aint destlen, size;
+extern aint CompiledCurrentLine, destlen, size;
 
 void ExitASM(int p);
 

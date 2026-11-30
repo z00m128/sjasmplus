@@ -388,7 +388,7 @@ static bool lua_zx_save_snapshot_sna(const char* fname, word start) {
 }
 
 static aint lua_get_current_address() {
-	return CurAddress;
+	return CurrentPass().CurAddress;
 }
 
 static void lua_impl_init() {

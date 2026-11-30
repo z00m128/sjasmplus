@@ -110,7 +110,7 @@ static int ParseExpPrim(char*& p, aint& nval) {
 		return 1;
 	} else if (*p == '$') {
 		++p;
-		nval = CurAddress;
+		nval = CurrentPass().CurAddress;
 		if (Relocation::type && Relocation::areLabelsOffset && DISP_INSIDE_RELOCATE != CurrentPass().dispMode) {
 			nval += Relocation::alternative_offset;
 		}
@@ -856,7 +856,7 @@ void ParseLabel() {
 				if (tp) delete[] tp;
 				return;
 			}
-			val = CurAddress;
+			val = CurrentPass().CurAddress;
 		}
 		val += smcOffset;
 		ttp = tp;
@@ -1025,7 +1025,7 @@ int PrepareLine() {
 
 	// update current address by memory wrapping, current page, etc... (before the label is defined)
 	if (DeviceID)	Device->CheckPage(CDevice::CHECK_NO_EMIT);
-	CurrentPass().listAddress = CurAddress;
+	CurrentPass().listAddress = CurrentPass().CurAddress;
 
 	if (ENCDOS == CurrentPass().sourceEncoding) {
 		byte* lp2 = (byte*) lp;

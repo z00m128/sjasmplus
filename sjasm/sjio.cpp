@@ -226,14 +226,14 @@ void CheckRamLimitExceeded() {
 	static bool notWarnedCurAdr = true;
 	static bool notWarnedDisp = true;
 	char buf[64];
-	if (CurAddress >= 0x10000) {
+	if (CurrentPass().CurAddress >= 0x10000) {
 		if (LASTPASS == pass && notWarnedCurAdr) {
 			SPRINTF2(buf, 64, "RAM limit exceeded 0x%X by %s",
-					 (unsigned int)CurAddress, DISP_NONE != CurrentPass().dispMode ? "DISP":"ORG");
+					 (unsigned int)CurrentPass().CurAddress, DISP_NONE != CurrentPass().dispMode ? "DISP":"ORG");
 			Warning(buf);
 			notWarnedCurAdr = false;
 		}
-		if (DISP_NONE != CurrentPass().dispMode) CurAddress &= 0xFFFF;	// fake DISP address gets auto-wrapped FFFF->0
+		if (DISP_NONE != CurrentPass().dispMode) CurrentPass().CurAddress &= 0xFFFF;	// fake DISP address gets auto-wrapped FFFF->0
 	} else notWarnedCurAdr = true;
 	if (DISP_NONE != CurrentPass().dispMode && CurrentPass().dispAddress >= 0x10000) {
 		if (LASTPASS == pass && notWarnedDisp) {
@@ -405,7 +405,7 @@ void ListFile(bool showAsSkipped) {
 		pos += BtoList;
 	} while (0 < nListBytes);
 	nListBytes = 0;
-	currentPass.listAddress = CurAddress;	// move beyond unlisted but emitted bytes
+	currentPass.listAddress = CurrentPass().CurAddress;	// move beyond unlisted but emitted bytes
 }
 
 void ListSilentOrExternalEmits() {
@@ -450,7 +450,7 @@ static void EmitByteNoListing(int byte, bool preserveDeviceMemory = false) {
 	} else {
 		CheckRamLimitExceeded();
 	}
-	++CurAddress;
+	++CurrentPass().CurAddress;
 	if (DISP_NONE != CurrentPass().dispMode) ++CurrentPass().dispAddress;
 }
 
@@ -462,7 +462,7 @@ void EmitByte(int byte, bool isInstructionStart) {
 		if (IsSldExportActive()) {
 			page_t pageNum = Page->Number;
 			if (DISP_NONE != CurrentPass().dispMode) {
-				page_t mappingPageNum = Device->GetPageOfA16(CurAddress);
+				page_t mappingPageNum = Device->GetPageOfA16(CurrentPass().CurAddress);
 				if (LABEL_PAGE_UNDEFINED == CurrentPass().dispPageNum) {	// special DISP page is not set, use mapped
 					pageNum = mappingPageNum;
 				} else {
@@ -473,7 +473,7 @@ void EmitByte(int byte, bool isInstructionStart) {
 					}
 				}
 			}
-			WriteToSldFile(pageNum, CurAddress);
+			WriteToSldFile(pageNum, CurrentPass().CurAddress);
 		}
 	}
 	byte &= 0xFF;
@@ -514,7 +514,7 @@ void EmitWords(const int* words, bool isInstructionStart) {
 
 void EmitBlock(aint byte, aint len, bool preserveDeviceMemory, int emitMaxToListing) {
 	if (len <= 0) {
-		CurAddress += len;
+		CurrentPass().CurAddress += len;
 		if (DISP_NONE != CurrentPass().dispMode) CurrentPass().dispAddress += len;
 		if (DeviceID)	Device->CheckPage(CDevice::CHECK_NO_EMIT);
 		else			CheckRamLimitExceeded();
@@ -582,7 +582,7 @@ void BinIncFile(fullpath_ref_t file, aint offset, aint length) {
 			}
 			length -= advanceLength;
 			if (length <= 0 && 0 == advanceLength) Error("BinIncFile internal error", NULL, FATAL);
-			CurAddress += advanceLength;
+			CurrentPass().CurAddress += advanceLength;
 			if (DISP_NONE != CurrentPass().dispMode) CurrentPass().dispAddress += advanceLength;
 		}
 	} else {
@@ -1510,8 +1510,8 @@ bool OpenHex(const fs::path & fname) {
 
 void EmitToHex(const uint8_t mc) {
 	assert(0 <= hexCnt && hexCnt < HEX_RECORD_MAX);
-	if (hexAddress + hexCnt != CurAddress) FlushHexBuffer();	// flush buffer if there is address jump
-	if (0 == hexCnt) hexAddress = CurAddress;					// set current address of buffer at beginning
+	if (hexAddress + hexCnt != CurrentPass().CurAddress) FlushHexBuffer();	// flush buffer if there is address jump
+	if (0 == hexCnt) hexAddress = CurrentPass().CurAddress;					// set current address of buffer at beginning
 	hexBytes[hexCnt++] = mc;
 	if (HEX_RECORD_MAX == hexCnt) FlushHexBuffer();				// buffer is full, write hex record
 }
@@ -1713,9 +1713,9 @@ void SldTrackComments() {
 		if (strstr(eolComment, keyword.c_str())) {
 			page_t pageNum = Page->Number;
 			if (DISP_NONE != CurrentPass().dispMode) {
-				pageNum = LABEL_PAGE_UNDEFINED != CurrentPass().dispPageNum ? CurrentPass().dispPageNum : Device->GetPageOfA16(CurAddress);
+				pageNum = LABEL_PAGE_UNDEFINED != CurrentPass().dispPageNum ? CurrentPass().dispPageNum : Device->GetPageOfA16(CurrentPass().CurAddress);
 			}
-			WriteToSldFile(pageNum, CurAddress, 'K', eolComment);
+			WriteToSldFile(pageNum, CurrentPass().CurAddress, 'K', eolComment);
 			return;
 		}
 	}

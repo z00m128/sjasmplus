@@ -423,7 +423,7 @@ int CLabelTable::Insert(const char* nname, aint nvalue, uint16_t traits, page_t 
 	const bool displaced = DISP_NONE != CurrentPass().dispMode;
 	SLabelTableEntry entry;
 	entry.value = nvalue;
-	entry.ph_value = displaced ? CurrentPass().dispAddress : CurAddress;
+	entry.ph_value = displaced ? CurrentPass().dispAddress : CurrentPass().CurAddress;
 	entry.traits = traits;
 	entry.updatePass = pass;
 
@@ -447,7 +447,7 @@ int CLabelTable::Update(char* name, aint value) {
 	if (symbols.end() == labelIt) return 0;
 	auto& label = labelIt->second;
 	label.value = value;
-	label.ph_value = (DISP_NONE != CurrentPass().dispMode) ? CurrentPass().dispAddress : CurAddress;
+	label.ph_value = (DISP_NONE != CurrentPass().dispMode) ? CurrentPass().dispAddress : CurrentPass().CurAddress;
 	if (0 == (label.traits & (LABEL_IS_EQU|LABEL_IS_DEFL|LABEL_IS_STRUCT_D))) {
 		if (LABEL_PAGE_UNDEFINED != label.page) {	// regular label with some page, refresh it
 			label.page = getAddressPageNumber(value, false, DISP_NONE != CurrentPass().dispMode, CurrentPass().dispPageNum);
@@ -640,7 +640,7 @@ void CLabelTable::SizeBoundary(BoundaryLevel boundaryLevel) {
 	aint myLevel = CurrentPass().sourceBlockLevel + (BOUNDARY_LOCAL == boundaryLevel);	// local labels are +1 level
 	while (myLevel <= sizeofStack.back().srcLevel) {
 		auto & label = *sizeofStack.back().label;
-		label.size = ((DISP_NONE != CurrentPass().dispMode) ? CurrentPass().dispAddress : CurAddress) - label.ph_value;
+		label.size = ((DISP_NONE != CurrentPass().dispMode) ? CurrentPass().dispAddress : CurrentPass().CurAddress) - label.ph_value;
 		// printf("boundary: %p, updatePass %d, ph_value %X, size %X, dispAddress %X, CurAddress %X\n", &label, label.updatePass, label.ph_value, label.size, dispAddress, CurAddress);
 		sizeofStack.pop_back();
 		if (sizeofStack.empty()) return;
@@ -654,7 +654,7 @@ void CLabelTable::SizeBoundary(BoundaryLevel boundaryLevel) {
 	}
 	do {
 		auto & label = *sizeofStack.back().label;
-		label.size = ((DISP_NONE != CurrentPass().dispMode) ? CurrentPass().dispAddress : CurAddress) - label.ph_value;
+		label.size = ((DISP_NONE != CurrentPass().dispMode) ? CurrentPass().dispAddress : CurrentPass().CurAddress) - label.ph_value;
 		// printf("boundary: %p, updatePass %d, ph_value %X, size %X, dispAddress %X, CurAddress %X\n", &label, label.updatePass, label.ph_value, label.size, dispAddress, CurAddress);
 		sizeofStack.pop_back();
 	} while (!sizeofStack.empty());
@@ -690,10 +690,10 @@ void CTemporaryLabelTable::InitPass() {
 
 bool CTemporaryLabelTable::InsertRefresh(const aint labelNumber) {
 	temporary_labels_t::size_type refresh = nextPassLabels.size();
-	nextPassLabels.emplace_back(labelNumber, CurAddress);
+	nextPassLabels.emplace_back(labelNumber, CurrentPass().CurAddress);
 	if (labels.size() <= refresh || labels.at(refresh).nummer != labelNumber) return false;
 	TemporaryLabel & to_r = labels.at(refresh);
-	if (to_r.value != CurAddress) Warning("Temporary label has different address");
+	if (to_r.value != CurrentPass().CurAddress) Warning("Temporary label has different address");
 	return true;
 }
 
@@ -1446,7 +1446,7 @@ int CStructureTable::Emit(char* naam, char* l, char*& p, int gl) {
 			(INT_MAX == address) ?
 				(Relocation::type ? Relocation::REGULAR : Relocation::OFF)
 				: Relocation::isResultAffected ? Relocation::deltaType : Relocation::OFF;
-		st->emitlab(l, (INT_MAX == address) ? CurAddress : address, relocatable == Relocation::REGULAR);
+		st->emitlab(l, (INT_MAX == address) ? CurrentPass().CurAddress : address, relocatable == Relocation::REGULAR);
 	}
 	if (INT_MAX == address) st->emitmembs(p);	// address was not designed, emit also bytes
 	else if (!l) Warning("[STRUCT] designed address without label = no effect");

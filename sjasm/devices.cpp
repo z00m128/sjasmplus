@@ -383,6 +383,7 @@ page_t CDevice::GetPageOfA16(int32_t address) {
 int32_t CDevice::CheckPage(const ECheckPageLevel level) {
 	// fake DISP address gets auto-wrapped FFFF->0 (with warning only)
 	// only with "emit" mode, labels may get the value 0x10000 before the address gets truncated
+	auto& CurAddress = CurrentPass().CurAddress;
 	if (DISP_NONE != CurrentPass().dispMode && CHECK_NO_EMIT != level && 0x10000 <= CurAddress) {
 		if (LASTPASS == pass) {
 			char buf[64];

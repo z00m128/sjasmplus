@@ -777,9 +777,9 @@ namespace Z80 {
 		do {
 			e[0] = e[1] = e[2] = -1;
 			if (!GetAddress(lp, nad)) {
-				nad = CurAddress + 2;
+				nad = CurrentPass().CurAddress + 2;
 			}
-			jmp = nad - CurAddress - 2;
+			jmp = nad - CurrentPass().CurAddress - 2;
 			if (jmp < -128 || jmp > 127) {
 				char el[LINEMAX];
 				SPRINTF1(el, LINEMAX, "[DJNZ] Target out of range (%+i)", jmp);
@@ -1007,7 +1007,7 @@ namespace Z80 {
 				break;
 			}
 			aint jrad=0;
-			if (GetAddress(lp, jrad)) jrad -= CurAddress + 2;
+			if (GetAddress(lp, jrad)) jrad -= CurrentPass().CurAddress + 2;
 			if (jrad < -128 || jrad > 127) {
 				char el[LINEMAX];
 				SPRINTF1(el, LINEMAX, "[JR] Target out of range (%+i)", jrad);

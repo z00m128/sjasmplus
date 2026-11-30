@@ -73,7 +73,7 @@ void Relocation::resolveRelocationAffected(const aint opcodeRelOffset, EType min
 	isResultAffected = false;				// mark as processed
 	if (minType <= deltaType) {
 		if (INT_MAX == opcodeRelOffset) return;
-		const aint address = (DISP_INSIDE_RELOCATE == CurrentPass().dispMode) ? CurrentPass().dispAddress : CurAddress;
+		const aint address = (DISP_INSIDE_RELOCATE == CurrentPass().dispMode) ? CurrentPass().dispAddress : CurrentPass().CurAddress;
 		addOffsetToRelocate(address + opcodeRelOffset + type - deltaType);
 		return;
 	}
