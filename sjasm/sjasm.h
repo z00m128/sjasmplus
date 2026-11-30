@@ -167,6 +167,8 @@ public:
 	uint32_t maxSourceLine = 0;
 	EEncoding sourceEncoding = ENCWIN;
 	aint blockCommentDepth = 0;
+	bool isLabelNotFound = false;
+	bool isSubstituting = false;
 	aint CurAddress = 0;
 	EDispMode dispMode = DISP_NONE;
 	int dispAddress = 0;
@@ -194,7 +196,6 @@ public:
 
 CPassContext& CurrentPass();
 
-extern bool IsLabelNotFound, IsSubstituting;
 extern int pass, ErrorCount, WarningCount, IncludeLevel;
 extern int StartAddress;
 extern byte* MemoryPointer;

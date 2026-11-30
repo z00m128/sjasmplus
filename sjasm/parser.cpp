@@ -427,10 +427,10 @@ int ParseExpressionNoSyntaxError(char*& lp, aint& val) {
 }
 
 static int ParseExpressionInSubstitution(char *& lp, aint& val) {
-	assert(!IsSubstituting);
-	IsSubstituting = true;
+	assert(!CurrentPass().isSubstituting);
+	CurrentPass().isSubstituting = true;
 	int ret_val = ParseExpressionNoSyntaxError(lp, val);
-	IsSubstituting = false;
+	CurrentPass().isSubstituting = false;
 	return ret_val;
 }
 
@@ -578,9 +578,9 @@ static bool ReplaceDefineInternal(char* lp, char* const nl) {
 						ver = defarrayCountTxt;
 					} else {
 						char* expLp = lp + ('[' == *lp);	// the '[' will become part of subId in didParseBrackets
-						IsLabelNotFound = false;
+						CurrentPass().isLabelNotFound = false;
 						bool didParseBrackets = '[' == *lp && GrowSubIdByExtraChar(lp) && ParseExpressionInSubstitution(lp, val) && ']' == *lp;
-						if (didParseBrackets && !IsLabelNotFound) {
+						if (didParseBrackets && !CurrentPass().isLabelNotFound) {
 							// expression was successfully parsed and all values were known
 							++lp;
 							while (0 < val && a) {
@@ -790,7 +790,7 @@ void ParseLabel() {
 	if (*lp == ':') ++lp;	// eat the optional colon after label
 	tp = temp;
 	SkipBlanks();
-	IsLabelNotFound = false;
+	CurrentPass().isLabelNotFound = false;
 	if (isdigit((byte)*tp)) {
 		if (smcOffset) {
 			Error("Temporary label can't use SMC-offset");
@@ -823,7 +823,7 @@ void ParseLabel() {
 				Error("Expression error", lp);
 				val = 0;
 			}
-			if (IsLabelNotFound && IsDEFL) Error("Forward reference", NULL, EARLY);
+			if (CurrentPass().isLabelNotFound && IsDEFL) Error("Forward reference", NULL, EARLY);
 			// check for explicit page defined by EQU
 			if (IsEQU && comma(lp)) {
 				if (!ParseExpressionNoSyntaxError(lp, equPageNum)) {

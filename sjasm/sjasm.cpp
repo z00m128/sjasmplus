@@ -259,7 +259,6 @@ std::vector<SSource> sourceFiles;
 
 static EEncoding defaultSourceEncoding = ENCWIN;
 
-bool IsLabelNotFound = false, IsSubstituting = false;
 int pass = 0, ErrorCount = 0, WarningCount = 0, IncludeLevel = -1;
 int StartAddress = -1;
 byte* MemoryPointer=NULL;

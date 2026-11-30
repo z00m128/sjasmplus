@@ -255,9 +255,9 @@ static std::pair<SLabelTableEntry*, bool> GetLabel(char*& p, uint16_t setExtraTr
 	if (!fullName) return {nullptr, false};
 	if (labelEntry) labelEntry->traits |= setExtraTraits;
 	if (!labelEntry || LABEL_PAGE_UNDEFINED == labelEntry->page) {
-		IsLabelNotFound = true;
+		CurrentPass().isLabelNotFound = true;
 		// don't insert labels or report errors during substitution phase
-		if (IsSubstituting) return {nullptr, true};
+		if (CurrentPass().isSubstituting) return {nullptr, true};
 		// regular parsing/assembling, track new labels and report "not found" error
 		char* findName = temp[0] ? temp : fullName.get();
 		if (!labelEntry) {

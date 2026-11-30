@@ -896,8 +896,8 @@ static void dirSAVETAP() {
 			}
 			if (!realtapeMode) {
 				lp = tlp;
-				IsLabelNotFound = false;
-				if (!ParseExpression(lp, val) || IsLabelNotFound) {
+				CurrentPass().isLabelNotFound = false;
+				if (!ParseExpression(lp, val) || CurrentPass().isLabelNotFound) {
 					Error("[SAVETAP] Syntax error", bp, PASS3); return;
 				}
 				if (val < 0) {
@@ -1366,12 +1366,12 @@ const static char dirIfErrorsTxtSrc[dirIfErrorsN][dirIfErrorsSZ] = {
 
 // IF and IFN internal helper, to evaluate expression
 static bool dirIfIfn(aint & val) {
-	IsLabelNotFound = false;
+	CurrentPass().isLabelNotFound = false;
 	if (!ParseExpression(lp, val)) {
 		Error("[IF/IFN] Syntax error", lp, IF_FIRST);
 		return false;
 	}
-	if (IsLabelNotFound) {
+	if (CurrentPass().isLabelNotFound) {
 		WarningById(W_FWD_REF, bp, W_EARLY);
 	}
 	return true;
@@ -1655,9 +1655,9 @@ static void dirEXPORT() {
 		return;
 	}
 	if (pass != LASTPASS) return;
-	IsLabelNotFound = false;
+	CurrentPass().isLabelNotFound = false;
 	GetLabelValue(n, val);
-	if (!IsLabelNotFound) WriteExp(p, val);
+	if (!CurrentPass().isLabelNotFound) WriteExp(p, val);
 }
 
 static void dirDISPLAY() {
@@ -1819,12 +1819,12 @@ static void dirSTRUCT() {
 	}
 	while (islabchar(*lp)) ++lp;	// advance lp beyond parsed label (valid chars only)
 	if (comma(lp)) {
-		IsLabelNotFound = false;
+		CurrentPass().isLabelNotFound = false;
 		if (!ParseExpressionNoSyntaxError(lp, offset)) {
 			Error("[STRUCT] Offset syntax error", lp, SUPPRESS);
 			return;
 		}
-		if (IsLabelNotFound) {
+		if (CurrentPass().isLabelNotFound) {
 			Error("[STRUCT] Forward reference", NULL, EARLY);
 		}
 	}
@@ -1911,12 +1911,12 @@ static void DupWhileImplementation(bool isWhile) {
 			val = 1;
 		}
 	} else {
-		IsLabelNotFound = false;
+		CurrentPass().isLabelNotFound = false;
 		if (!ParseExpressionNoSyntaxError(lp, val)) {
 			Error("[DUP/REPT] Syntax error in <count>", lp, SUPPRESS);
 			return;
 		}
-		if (IsLabelNotFound) {
+		if (CurrentPass().isLabelNotFound) {
 			Error("[DUP/REPT] Forward reference", NULL, ALL);
 		}
 		if ((int) val < 0) {
@@ -1954,7 +1954,7 @@ static bool shouldRepeat(SRepeatStack& dup) {
 			return false;
 		}
 		aint val = 0;
-		IsLabelNotFound = false;
+		CurrentPass().isLabelNotFound = false;
 		char* expressionSource = dup.RepeatCondition->string;
 		if (!ParseExpressionNoSyntaxError(expressionSource, val) || *expressionSource) {
 			const TextFilePos oSourcePos = sourcePosStack.back();
@@ -1963,7 +1963,7 @@ static bool shouldRepeat(SRepeatStack& dup) {
 			sourcePosStack.back() = oSourcePos;
 			return false;
 		}
-		if (IsLabelNotFound) {
+		if (CurrentPass().isLabelNotFound) {
 			WarningById(W_FWD_REF, dup.RepeatCondition->string, W_EARLY);
 			return false;
 		}
