@@ -90,6 +90,30 @@ recursive assembly. It is not a general save/restore of parser context.
 `ReadLine()` chooses stored macro/repeat lines while `lijst` is active, otherwise
 file input. `ReadLineNoMacro()` deliberately bypasses that choice.
 
+### Pass, Input, And Parser Contexts
+
+The [pass context](n-pass-research.md#pass-and-parser-context-boundary) begins
+before any source is read for that traversal and spans all its assembly work.
+The pass processes top-level inputs as well as includes, stored expansions, and
+assembly supplied by Lua. Those inputs may appear during the traversal; they
+do not reset its assembly state.
+
+An input context answers **where the next source text comes from**: a file,
+stored expansion, or injected text, with its own position and provenance. A
+parser context answers **how to handle that text here**: normal assembly, STRUCT
+members, active or skipped conditional, capture, or opaque script handling. A
+new input can inherit the caller's parsing policy, and a single input can enter
+several parser contexts without changing its source cursor. They need not be
+one stack or have one frame per file.
+
+When a nested reader returns, restore the caller's cursor and scoped parsing
+policy, not the assembly effects of the nested source. For example, an INCLUDE
+should resume at the next caller line, but bytes assembled in the include still
+advance the pass's address. A skipped branch, by contrast, must not produce
+those effects in the first place. Use this distinction when moving state out of
+`CPassContext`: being reset at pass entry does not make scratch state pass-wide
+if it also needs to be suspended or isolated during nested parsing.
+
 ### Inventory Of Source Consumers
 
 Links identify owning implementations, rather than unstable line numbers.
@@ -110,8 +134,8 @@ Links identify owning implementations, rather than unstable line numbers.
 | Inline Lua: [dirLUA](../sjasm/lua_sjasm.cpp) | `ReadLine(false)` disables file colon splitting; bare ENDLUA check | Collects foreign-language text, executes on selected passes; no ordinary body substitution |
 | Lua in skipped conditional: [SkipFile](../sjasm/sjio.cpp) | Extra read loop until bare ENDLUA | Avoids interpreting Lua IF/ELSE as assembly nesting, but uses default `ReadLine()` colon policy |
 | Lua-generated assembly: [parse_line](../sjasm/lua_sjasm.cpp) | Injects text directly into `line`, without file reader | `sj.parse_line` / `_pl` parse labels; `sj.parse_code` / `_pc` disable labels; normal parser otherwise |
-| Lua expression calculation: [lua_sj_calc](../sjasm/lua_sjasm.cpp) | Direct substitution and expression parsing | Explicitly isolates/restores `comlin` and scratch buffers; no statement/block traversal |
-| Included Lua: [dirINCLUDELUA](../sjasm/lua_sjasm.cpp) | Lua loads a separate file directly | Runs on pass 1; outside the assembly line/block parser |
+| Lua expression calculation: [lua_sj_calc](../sjasm/lua_sjasm.cpp) | Direct substitution and expression parsing | Explicitly isolates/restores `blockCommentDepth` and scratch buffers; no statement/block traversal |
+| Included Lua: [dirINCLUDELUA](../sjasm/lua_sjasm.cpp) | Assembler reads a separate Lua file and loads it as a chunk | Runs on pass 1; outside the assembly line/block parser |
 
 The normal directive dispatcher, CPU dispatcher, and STRUCT member dispatcher are
 different semantic grammars. Expression parsing is substantially shared already.
@@ -148,7 +172,7 @@ There are two distinct nested-comment counters:
 	 reader copies source. It prevents colon splitting and label handling inside
 	 comments. Comment text is preserved, not removed. Quotes and single-line
 	 comments affect how this reader scans. It resets when opening a file.
-2. `comlin`, used by [ReplaceDefineInternal](../sjasm/parser.cpp), advances when
+2. `CPassContext::blockCommentDepth`, used by [ReplaceDefineInternal](../sjasm/parser.cpp), advances when
 	 a line is substituted. That function removes comments as well as expanding
 	 macro arguments/DEFINE/DEFARRAY and handling glue. It can rescan generated
 	 text through multiple substitution iterations.
@@ -156,16 +180,16 @@ There are two distinct nested-comment counters:
 These counters operate on different streams at different times. Macro/repeat
 capture advances the file reader without ordinarily advancing substitution;
 replay substitutes stored lines without passing through the file reader again.
-Inactive branches mostly do neither substitution nor `comlin` maintenance.
+Inactive branches mostly do neither substitution nor substitution-depth maintenance.
 
 `ReadFile()` recognizes a closing conditional before filtering its line through
-substitution, even if an earlier active line already opened `comlin`. `SkipFile()`
+substitution, even if an earlier active line already opened a block comment. `SkipFile()`
 recognizes conditional nesting on raw text and never filters ordinary skipped
 lines at all. A keyword after `;` or `//` is not at the scanned position, so it is
 ignored; a keyword at the beginning of a later line inside `/* ... */` can match.
 This explains #416 without assuming a conditional-expression defect.
 
-Simply checking `comlin` cannot repair the skipped path or raw collectors. Simply
+Simply checking `blockCommentDepth` cannot repair the skipped path or raw collectors. Simply
 checking the file reader's final `blockComment` cannot identify live text before
 an opener or after a closer on the same line, and does not cover stored replay.
 A useful scanner needs incoming lexical state and live spans/events, not just
@@ -774,6 +798,40 @@ known location without inventing text. Characterize nested includes, macro and
 repeat replay, colon-separated segments, and inline Lua before changing the
 trace format. This is a side goal, not a prerequisite for the parser refactor.
 
+## Inactive Conditional Branches: V1.x Target
+
+Maintainer decision, 2026-11-30: inactive branches must be **lexically and
+structurally recognizable, not semantically valid**. The intended use is to
+wrap existing assembly in `IF 0` while experimenting or to select alternate
+implementations by build configuration without rewriting the inactive code.
+A skipped branch is not a verbatim comment; use `;`, `//`, or `/* ... */` for
+prose that could otherwise be recognized as assembly structure.
+
+* Recognize structural markers in directive position, honoring comments and
+	quoted text. Track nested IF-family blocks and match branch markers to their
+	owning conditional. Evaluate an ELSEIF expression only when its branch can
+	become active.
+* Do not interpret ordinary skipped lines: invalid instructions, incomplete
+	operands, and undefined symbols are fine there. Do not expand macros, open
+	includes, run scripts, update symbols, or emit bytes from skipped source.
+* Recognized block openers still need their own closers. In particular, skip
+	LUA as an opaque body up to its assembler delimiter, and track DUP/REPT and
+	other assembler blocks structurally without evaluating their arguments or
+	expanding them. An inner block cannot consume a closer belonging to its
+	caller. Diagnose a missing or crossed closer rather than retroactively
+	treating an unmatched opener as prose. Comment out directive-looking prose
+	if it is not meant to open a block.
+
+The current implementation is partway there: `SkipFile()` tracks nested
+conditionals and has a dedicated LUA skip loop, but its delimiter and comment
+handling have known gaps, and repeat/macro bodies do not get equivalent
+structural handling. Treat convergence on this contract as long-term v1.x
+bug-fix work, not a feature deferred to v2.x. It may require refactoring the
+specialized readers and will change what unbalanced skipped inputs are tolerated.
+Update the manual's **Conditional assembly** section alongside the parser fixes
+to explain the contract and show a balanced `IF 0` example. This notebook records
+the intent only; it does not change current behavior or the manual.
+
 ## Non-Negotiable Boundaries And Open Decisions
 
 * Source origin is not semantic context: a STRUCT can be read from a macro, a
@@ -799,12 +857,9 @@ trace format. This is a side goal, not a prerequisite for the parser refactor.
 * Generated comment delimiters and iterative substitutions mean raw lexical
 	visibility and expanded lexical visibility are not identical. Retain the
 	existing expansion behavior until its replacement has dedicated coverage.
-* Define malformed skipped-text tolerance. Ignoring invalid instructions and
-	undefined expressions is required; tracking an unclosed block comment can still
-	change where a skipped branch ends. Do not demand a full valid token stream.
-* Decide whether macro/repeat definitions in inactive branches shield their own
-	conditional-looking text. Today `SkipFile()` only shields Lua explicitly.
-	Adding shielding can change tolerated unbalanced constructions.
+* Apply the inactive-branch contract above without demanding a full valid
+	token stream. Keep lexical recovery and precise diagnostics for malformed
+	structure separate from ordinary instruction and expression validation.
 * Define practical foreign-language sentinel behavior under the guidance above.
 	Recognizing ENDLUA inside Lua long comments/strings is a different problem from
 	assembly block comments. Bare/dotted equivalence in ordinary use is required;
@@ -825,7 +880,11 @@ separate from broad compatibility changes or mixed-language parsing extensions.
 	 marker on the same line. Do not require fixing all of them in one patch.
 3. Extract non-executing structural recognition and an explicit lexical-state
 	 contract; retain existing block-reader loops first. Test file versus stored
-	 input and ensure comments advance once per relevant traversal.
+	 input and ensure comments advance once per relevant traversal. For inactive
+	 branches, cover nested IFs, Lua `else`, balanced repeat/macro blocks, missing
+	 or crossed closers, commented directive-looking prose, and invalid ordinary
+	 lines with no diagnostics or side effects. Update the conditional-assembly
+	 manual as the behavior lands.
 4. Make active-body dispatch context-aware, then add STRUCT conditionals as a
 	 separate feature. Assert structure size, member existence/offset/defaults,
 	 unchanged assembly address during definition, and correct instantiated bytes.
