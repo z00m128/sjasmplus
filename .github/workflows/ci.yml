@@ -302,6 +302,13 @@ jobs:
           fetch-depth: 0   # Cirrus used full clone for the git revision number
       - name: Build coverage (runs full test suite via `make coverage-lcov`)
         run: make clean && make -j$(nproc) coverage-lcov
+      - name: Upload LCOV tracefile to GHA Artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: coverage-gcc14-lcov
+          path: coverage.info
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload to Coveralls
         if: ${{ env.COVERALLS_ENABLED == 'true' }}
         uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
