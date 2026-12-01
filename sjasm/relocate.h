@@ -57,6 +57,7 @@ namespace Relocation {
 	void dirRELOCATE_TABLE();
 
 	void InitPass();
+	void FinishPass();
 }
 
 #endif

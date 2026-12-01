@@ -774,6 +774,16 @@ consumers have side effects. An allowlist after that point is too late for raw
 capture or skipped nonsense. Moving recognition ahead of those stages effectively
 turns this option into B, with policies that should be explicit rather than hidden.
 
+Relocation does not need a parser frame. `RELOCATE_START` and `RELOCATE_END`
+toggle evaluation state for the traversal; they do not capture source or switch
+grammars. The alternative expression evaluation uses the same syntax with
+shifted values, not a separate parser. A closing `RELOCATE_END` is required,
+but it may be in a later top-level source file. Do not check or reset relocation
+at file close. Keep relocation mode and offset rollover separate from parser
+nesting and recovery; see the
+[n-pass relocation notes](n-pass-research.md#numeric-labels-smart-smc-and-relocation)
+for the final-pass completion check.
+
 ### Diagnostic Origin And Source Text
 
 Make expansion diagnostics useful without editor error parsing. Today

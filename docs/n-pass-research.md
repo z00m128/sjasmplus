@@ -166,7 +166,7 @@ refresh, rather than adding a second counter to the unchanged three-pass driver.
 | Usage flags and SIZEOF traits/data | Usage accumulates during non-final passes; SIZEOF tracking pointers are temporary until source boundaries | Preserve accumulated usage; compare completed sizes, not temporary tracking pointers |
 | Numeric labels: [CTemporaryLabelTable](../sjasm/tables.cpp) | Previous and current ordered vectors | Strong starting pattern; compare complete sequences before final emission |
 | Smart-SMC: [ParseLabel](../sjasm/parser.cpp), [resolveRelocationAndSmartSmc](../sjasm/sjio.cpp) | Positions collected in pass 1; offsets refreshed later | First-pass flow remains an anchor; needs a rebasing policy for adaptive settling |
-| Relocation: [Relocation::InitPass](../sjasm/relocate.cpp) | Current offsets copied to previous; table count refreshed, current cleared | Already iterative in shape; compare ordered contents/count and audit persistent flags |
+| Relocation: [Relocation::InitPass](../sjasm/relocate.cpp) | Current offsets copied to previous; table count refreshed, current cleared | Preserve table handoff and layout dependencies; audit persistent flags |
 | Devices: [InitPass](../sjasm/sjasm.cpp), [devices.cpp](../sjasm/devices.cpp) | Recreated each pass; single-DEVICE global-device heuristic uses preceding pass | Require discovery-resolved declarations/arguments; still observe layout-relevant page/MMU state |
 | DEFDEVICE definitions: [dirDEFDEVICE](../sjasm/directives.cpp) | Accepted on pass 1; retained until cleanup | Keep discovery-only; reject unresolved arguments and definitions first reached later |
 | Lua VM/global state: [lua_sjasm.cpp](../sjasm/lua_sjasm.cpp) | Persists across all passes | Repeated PASS2/ALLPASS execution is observable and may be non-idempotent |
@@ -403,6 +403,20 @@ should be unambiguous in diagnostics. A finite configurable cap comfortably abov
 
 ### What To Compare
 
+The caller supplies stable assembly inputs and aims for the same effective
+assembly on each traversal as soon as its dependencies resolve. Normal forward
+references and symbol-driven conditionals are supported: for example, `IFUSED`
+may pull in another library routine and shift the labels until usage and layout
+settle. Once phase 2 confirms stability, phase 3 runs once and is expected to
+assemble the same effective layout, apart from normal final-only actions such
+as saving output.
+
+This is not a guarantee for source that deliberately changes code, offsets, or
+inputs between traversals independently of symbol resolution. For example,
+phase-selected code can change in an unnamed region or use `ORG`/`EQU` to keep
+labels fixed despite a layout change. Such cases are outside the convergence
+contract; detecting them is useful for diagnostics, not required for settling.
+
 The goal is layout stability, not byte-for-byte output stability. A generated
 array may contain different bytes on every traversal and still be settled if
 its placement and length are stable and its values do not affect layout.
@@ -417,9 +431,9 @@ and layout does not by itself require another pass. Likewise, the final
 effects on relevant symbols, lookups, or layout still count. Compare the ordered
 Smart-SMC sites and resolved offsets, not the context's cursor.
 
-Use the resulting symbols as the starting point, but do not assume symbol
-equality proves layout equality. Assess these categories when defining the new
-mode's guarantee:
+Use the resulting symbols as the starting point. The following are candidate
+comparison or diagnostic signals, not a requirement to detect arbitrary
+layout changes that source hides from the symbol table:
 
 * Defined-symbol membership, values, page/physical-address metadata, relevant
 	traits, relocatability, computed sizes, and accumulated usage bits.
@@ -454,8 +468,9 @@ used to investigate settling is not a requirement for final emission to match
 phase 2. Compare the final symbol results against the accepted baseline instead.
 
 End address alone is also insufficient: `ORG 0` can hide a changed emitted length.
-End label maps cannot observe unnamed output regions. Depending only on a generic
-"label changed" bit would miss both cases.
+End label maps cannot observe unnamed output regions. These are limits of a
+symbol-based check, not reasons to extend the contract to deliberately divergent
+source. Add stronger observations where they help supported, symbol-driven cases.
 
 ### Cycles, Drift, And Diagnostics
 
@@ -501,12 +516,36 @@ Adopt a previous/current-record model for settling so these late-active sites ca
 settle too. Do not describe numeric-label flexibility as already applying to
 smart-SMC in the current implementation.
 
+Relocation is an evaluation mode for the current traversal, not a nested
+parser block. Relocation-sensitive expressions can be evaluated twice with the
+same grammar, once normally and once with position-dependent values shifted.
+The difference helps determine which emitted values need relocation entries.
+`RELOCATE_START` enables the mode and a matching `RELOCATE_END` is required
+before the traversal finishes. They may be in different top-level source files,
+such as a prologue and epilogue. File close must neither check for a missing
+end nor reset the mode. Each new traversal starts with relocation off. Other
+directive checks remain unchanged, including the restriction on ending
+relocation while an inner `DISP` is active.
+
+[`Relocation::FinishPass()`](../sjasm/relocate.cpp) checks the current traversal
+after all top-level sources have been processed. It uses the saved
+`RELOCATE_START` location and the default `PASS3` diagnostic gating, so only
+the final pass reports a missing end. Previously the check in `InitPass()`
+reported against pass 2's state instead. Offset rollover and mode reset remain
+in `InitPass()`. The [coverage listing](../tests/relocate/relocation_coverage1.lst)
+checks the diagnostic, and the [cross-file fixture](../tests/relocate/relocation_block_across_files.asm)
+checks a valid pair split across two top-level source files.
+
 Relocation already copies `offsets` to `offsetsPrevious` and rebuilds the current
 table. `maxTableCount`, early table emission from the previous copy, table content,
-and `relocate_count`/`relocate_size` form a dependency loop of their own. Include
-them in settling. Audit `alternative_offset`, `areLabelsOffset`, affected-result
-flags, and warning state: `InitPass()` is not a blanket reset of every static in
-the namespace. Preserve final checks against the accepted preceding table.
+and `relocate_count`/`relocate_size` can feed back into symbol-driven layout.
+Preserve that dependency and the previous-table handoff. With the same effective
+source and settled symbol state, final emission is expected to reproduce the
+relocation records from the accepted phase 2. A separate record comparison may
+help diagnose divergences; it need not detect cases where source deliberately
+changes operands or offsets while keeping labels fixed. Audit `alternative_offset`,
+`areLabelsOffset`, affected-result flags, and warning state: `InitPass()` is not
+a blanket reset of every static in the namespace. Preserve existing final checks.
 
 ## Usage, Sizes, And Devices
 
@@ -584,10 +623,10 @@ without promising convergence for arbitrary scripted or externally changing inpu
 The same principle should apply to a future optional JS runtime.
 
 Source files and INCBIN inputs are re-opened, while stdin is replayed from its
-initial log. A release design should choose between a stable-input requirement,
-change detection, or snapshotting assembly inputs. Snapshotting every external
-resource available to scripts is not realistic. Do not promise hermetic assembly
-merely because the core input stream is cached.
+initial log. Stable inputs are the caller's responsibility. Change detection or
+snapshotting may improve diagnostics, but neither is required by the settling
+contract. Do not promise hermetic assembly merely because the core input stream
+is cached.
 
 ## Diagnostics And Observable Side Effects
 
@@ -877,13 +916,7 @@ repeated settling loop or speculative generation infrastructure in this batch.
 	the reserve policy as appropriate. The current move followed by `reserve()`
 	relies on the moved-from vector being empty. Verify forward/backward lookup,
 	changed label sequences, and relocation fixtures without changing lookup rules.
-2. Characterize an open relocation block reached only in pass 2 or only in
-	pass 3. `Relocation::InitPass()` checks the preceding traversal's open block
-	with a final-only diagnostic: it can report a pass-2-only block on entry to
-	phase 3 but cannot catch a final-only block at EOF. Consider checking at pass
-	completion instead, separately from offset rollover, and account for the
-	existing diagnostic order and source location in `relocation_coverage1`.
-3. Consider the breakpoint handoff above as an independent lifecycle refactor,
+2. Consider the breakpoint handoff above as an independent lifecycle refactor,
 	with any deliberate I/O or diagnostic timing changes called out.
 
 When resuming N-pass work, start with the actual `updatePass` consumers and the
@@ -963,8 +996,10 @@ Use existing test homes and fixtures where suitable:
 
 Add coverage for zero output side effects on non-convergence, BPLIST reopening,
 Lua execution counts, changed input detection policy, page-only/size-only symbol
-changes, removed trailing numeric labels, final-phase divergence, and unnamed
-layout changes hidden by ORG. In particular, cover the selected forward policy:
+changes, removed trailing numeric labels, and final-phase divergence covered by
+existing consistency checks. Unnamed layout changes hidden by ORG can illustrate
+the limits of detection rather than define required behavior. In particular,
+cover the selected forward policy:
 
 * Forward STRUCT offsets/member sizes, DUP/REPT counts, WHILE and conditional
 	conditions that change expansion/layout and eventually settle without fwdref

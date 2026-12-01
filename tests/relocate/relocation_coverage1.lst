@@ -1,4 +1,3 @@
-relocation_coverage1.asm(28): error: Missing end of relocation block started here
 # file opened: relocation_coverage1.asm
  1    0000                  ORG $1000
  2    1000
@@ -37,6 +36,7 @@ relocation_coverage1.asm(27): error: Relocation block start for this end is miss
 28    1014                  RELOCATE_START      ; error about missing END
 29    1014
 # file closed: relocation_coverage1.asm
+relocation_coverage1.asm(28): error: Missing end of relocation block started here
 
 Value    Label
 ------ - -----------------------------------------------------------

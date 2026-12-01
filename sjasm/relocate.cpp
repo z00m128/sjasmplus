@@ -160,13 +160,15 @@ void Relocation::dirRELOCATE_TABLE() {
 	warnAboutContentChange = (LASTPASS == pass);	// set in last pass to check consistency
 }
 
-void Relocation::InitPass() {
-	// check if the relocation block is still open (missing RELOCATION_END in source)
+void Relocation::FinishPass() {
 	if (type) {
 		sourcePosStack.push_back(startPos);
 		Error("Missing end of relocation block started here");
 		sourcePosStack.pop_back();
 	}
+}
+
+void Relocation::InitPass() {
 	// keep copy of final offsets table from previous pass
 	offsetsPrevious = offsets;
 	// set the final count as the new maximum count (doesn't matter if it is smaller/bigger than old)

@@ -332,6 +332,7 @@ static void InitPass() {
 
 static void FinishPass() {
 	assert(nullptr == CurrentPass().macroLabelPrefix);
+	Relocation::FinishPass();
 	if (CurrentPass().moduleName[0]) Warning("ENDMODULE missing for module", CurrentPass().moduleName, W_PASS3);
 	UpdateListingLineNumberWidth(CurrentPass().maxSourceLine);
 
