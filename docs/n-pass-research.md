@@ -911,13 +911,8 @@ repeated settling loop or speculative generation infrastructure in this batch.
 
 ### Small Standalone Follow-Ups
 
-1. Make numeric-label rollover explicit in `CTemporaryLabelTable::InitPass()`:
-	swap the previous/current vectors, clear the new collection buffer, and retain
-	the reserve policy as appropriate. The current move followed by `reserve()`
-	relies on the moved-from vector being empty. Verify forward/backward lookup,
-	changed label sequences, and relocation fixtures without changing lookup rules.
-2. Consider the breakpoint handoff above as an independent lifecycle refactor,
-	with any deliberate I/O or diagnostic timing changes called out.
+Consider the breakpoint handoff above as an independent lifecycle refactor,
+with any deliberate I/O or diagnostic timing changes called out.
 
 When resuming N-pass work, start with the actual `updatePass` consumers and the
 characterization cases below, not another sweep of globals. High line coverage

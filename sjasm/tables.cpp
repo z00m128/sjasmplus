@@ -684,7 +684,8 @@ TemporaryLabel::TemporaryLabel(aint number, aint address)
 	: nummer(number), value(address), isRelocatable(bool(Relocation::type)) {}
 
 void CTemporaryLabelTable::InitPass() {
-	labels = std::move(nextPassLabels);				// use labels collected in previous pass
+	labels.swap(nextPassLabels);					// use labels collected in previous pass
+	nextPassLabels.clear();							// prepare empty buffer for next pass
 	nextPassLabels.reserve(128U + labels.size());	// reserve similar memory for next pass
 }
 
