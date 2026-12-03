@@ -1730,34 +1730,48 @@ void SldTrackComments() {
 }
 
 /////// Breakpoints list (for different emulators)
+static struct SBreakpointsFileConfig {
+	fs::path filename;
+	EBreakpointsFile type = BPSF_UNREAL;
+	TextFilePos sourcePos;
+} breakpointsConfig;
 static FILE* FP_BreakpointsFile = nullptr;
-static EBreakpointsFile breakpointsType;
 static int breakpointsCounter;
 
-void OpenBreakpointsFile(const fs::path & filename, const EBreakpointsFile type) {
+void ConfigureBreakpointsFile(const fs::path& filename, EBreakpointsFile type) {
 	if (!filename.has_filename()) {
 		Error("empty filename", filename.u8string().c_str(), EARLY);
 		return;
 	}
-	if (FP_BreakpointsFile) {
+	if (breakpointsConfig.filename.has_filename()) {
 		Error("breakpoints file was already opened", nullptr, EARLY);
 		return;
 	}
-	if (!FOPEN_ISOK(FP_BreakpointsFile, filename, "w")) {
-		Error("opening file for write", filename.u8string().c_str(), EARLY);
+	breakpointsConfig = {filename, type, sourcePosStack.back()};
+}
+
+void BreakpointsInitPass() {
+	if (LASTPASS != pass) {
+		breakpointsConfig = {};
+		return;
+	}
+	if (!breakpointsConfig.filename.has_filename()) return;
+	if (!FOPEN_ISOK(FP_BreakpointsFile, breakpointsConfig.filename, "w")) {
+		sourcePosStack.push_back(breakpointsConfig.sourcePos);
+		Error("opening file for write", breakpointsConfig.filename.u8string().c_str());
+		sourcePosStack.pop_back();
+		return;
 	}
 	// not adding to --cleanonerror, this is not binary output file
 	breakpointsCounter = 0;
-	breakpointsType = type;
-
-	if (type == BPSF_FUSE) {
+	if (BPSF_FUSE == breakpointsConfig.type) {
 		fprintf(FP_BreakpointsFile, "del\n");
 	}
 }
 
 static void CloseBreakpointsFile() {
 	if (!FP_BreakpointsFile) return;
-	if (BPSF_MAME == breakpointsType) fputs("g\n", FP_BreakpointsFile);
+	if (BPSF_MAME == breakpointsConfig.type) fputs("g\n", FP_BreakpointsFile);
 	fclose(FP_BreakpointsFile);
 	FP_BreakpointsFile = nullptr;
 }
@@ -1769,7 +1783,7 @@ void WriteBreakpoint(const aint val, const char* ifP) {
 	}
 	++breakpointsCounter;
 	check16u(val);
-	switch (breakpointsType) {
+	switch (breakpointsConfig.type) {
 		case BPSF_UNREAL:
 			if (ifP == NULL) {
 				fprintf(FP_BreakpointsFile, "x0=0x%04X\n", val&0xFFFF);

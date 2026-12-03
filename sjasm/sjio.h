@@ -147,6 +147,7 @@ void SldTrackComments();
 
 /////// Breakpoints list (for different emulators)
 enum EBreakpointsFile { BPSF_UNREAL, BPSF_ZESARUX, BPSF_MAME, BPSF_FUSE };
-void OpenBreakpointsFile(const std::filesystem::path & filename, const EBreakpointsFile type);
+void BreakpointsInitPass();
+void ConfigureBreakpointsFile(const std::filesystem::path& filename, EBreakpointsFile type);
 void WriteBreakpoint(const aint val, const char* ifP);
 //eof sjio.h

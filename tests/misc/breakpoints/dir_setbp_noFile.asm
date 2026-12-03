@@ -6,3 +6,4 @@
 
     SETBREAKPOINT $     ; bpfile-ok ; warning suppressed
     SETBREAKPOINT $     ; warning about no file
+    BPLIST "dir_setbp_noFile.asm/breakpoints.exp" fuse ; a regular file cannot be the parent directory

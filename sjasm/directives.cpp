@@ -1302,11 +1302,9 @@ static void dirCSPECTMAP() {
 }
 
 static void dirBPLIST() {
-	// breakpoint file is opened in second pass, and content is written through third pass
-	// so position of `BPLIST` directive in source does not matter
-	// TODO requires extra guard in case of N-pass assembling to open the file only once
-	if (2 != pass || !DeviceID) {	// nothing to do in first or last pass, second will open the file
-		if (2 == pass) {	// !Device is true -> no device in second pass -> error
+	// Collect in pass 2 so the file is ready before any SETBP in the final pass.
+	if (2 != pass || !DeviceID) {
+		if (2 == pass) {
 			Error("BPLIST only allowed in real device emulation mode (See DEVICE)", nullptr, EARLY);
 		}
 		SkipToEol(lp);
@@ -1325,7 +1323,7 @@ static void dirBPLIST() {
 	} else if (!SkipBlanks()) {
 		Warning("[BPLIST] invalid breakpoints file type (valid: \"unreal\", \"zesarux\", \"mame\", \"fuse\")", lp, W_EARLY);
 	}
-	OpenBreakpointsFile(fName, type);
+	ConfigureBreakpointsFile(fName, type);
 }
 
 static void dirSETBREAKPOINT() {

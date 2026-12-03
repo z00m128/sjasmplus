@@ -2194,7 +2194,7 @@ END_OF_PROGRAM</programlisting></para>
 						<link linkend="po_device">DEVICE</link>.
 						Breakpoints are added using <link linkend="po_setbp">SETBP</link> directive.</emphasis>
 				</para>
-				<para>Opens file to export breakpoints info directly from ASM source, currently four
+				<para>Configures a file to export breakpoints from ASM source. Currently four
 					flavours of export are supported: <code>unreal</code> (default), <code>zesarux</code>, <code>mame</code>
 					and <code>fuse</code>. For latest Unreal emulators use filename "bpx.ini", you
 					can then load the file from the emulator UI. For ZEsarUX and FUSE the file will contain

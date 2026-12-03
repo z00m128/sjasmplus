@@ -1,7 +1,7 @@
     DEVICE ZXSPECTRUM48
-    BPLIST "dir_setbp.exp" zesarux  ; valid breakpoints file
+    SETBP 0x1234                  ; the breakpoint file is ready before BPLIST
 
-    SETBP 0x1234
+    BPLIST "dir_setbp.exp" zesarux  ; valid breakpoints file
     setbp 0xBCDE
     ORG $2345
     SETBP       ; default = "$"

@@ -651,9 +651,8 @@ This is a compatibility issue, not just quieter logging.
 Most ordinary emission, OUTPUT/SAVE directives, HEX/SLD writes, DISPLAY, and
 SHELLEXEC are final-only. Preserve that gating. However:
 
-* BPLIST opens a file in phase 2 for use throughout phase 3. Its source already
-	contains an N-pass TODO, and `OpenBreakpointsFile()` rejects a second open.
-	See the proposed handoff below.
+* BPLIST collects configuration during phase 2 and opens the file before
+	reading source in phase 3. See the lifecycle below.
 * Listing files can already be opened before settling. Early diagnostics can be
 	printed there even though ordinary listing lines are final-only.
 * Lua PASS2/ALLPASS and discovery-only INCLUDELUA can perform unrestricted I/O.
@@ -662,27 +661,21 @@ SHELLEXEC are final-only. Preserve that gating. However:
 	into settling merely to allow forward dependencies. The inventory below
 	distinguishes it from later-phase output configuration.
 
-### Breakpoint File Handoff
+### Breakpoint File Lifecycle
 
-`BPLIST` is meant to configure the whole final traversal, so its placement
-relative to breakpoint statements must not matter. Opening in phase 2 achieves
-that today as a side effect. A better fit is the global-device pattern: collect
-the resolved filename and format (and source position for diagnostics) without
-opening the file, publish the candidate from the completed settling traversal,
-and open it once in final `InitPass()` before reading source. With three passes,
-pass 2 remains the configuration source; with repeated settling, use the
-accepted traversal's result, including absence. Do not retain the first result
-just because it was seen first, or open a breakpoint file if settling fails.
+`BPLIST` configures the whole final traversal, so a `SETBP` can precede it in
+source. Phase 2 validates the directive and stores the first configuration with
+a valid filename, including its resolved path, format, and source position.
+The breakpoint writer owns the configuration. `BreakpointsInitPass()` clears
+it at the start of each non-final traversal and opens it, if present, before
+reading final-pass source. Opening no longer creates or
+truncates files during settling. Open failures remain errors at the `BPLIST`
+location, but are now reported on entry to the final pass. If the chosen file
+cannot be opened, a duplicate declaration is not treated as a fallback.
 
-Before changing this, characterize duplicate declarations, device-mode checks,
-path resolution, and invalid formats in the pass-2 source context. Moving the
-open can change when a file is created/truncated or an I/O failure is reported;
-it also moves the open away from its original diagnostic source position and
-phase. Preserve the existing failure severity and useful location deliberately,
-rather than just calling the current EARLY-reporting open routine in phase 3.
-Test a `SETBP` before `BPLIST`, duplicate and invalid configurations, existing
-formats, and the intended failure timing. Later test changed and disappearing
-configurations across settling traversals.
+With repeated settling, the last phase-2 traversal's configuration wins,
+including absence. Do not enter phase 3 if settling fails. Test changed and
+disappearing configurations when the driver can repeat phase 2.
 
 ### Discovery-Only And Related Metadata Review
 
@@ -699,8 +692,8 @@ diagnose unresolved numeric arguments at that boundary.
 | INCLUDELUA | Loads/executes the file only in pass 1, sharing the persistent VM | Keep scheduling; file selection must be ready then, not discovered through retries |
 | LUA PASS1 | Explicit user-selected discovery execution, not output metadata | Run once; do not replay to satisfy later forward dependencies |
 
-Related paths to avoid misclassifying: BPLIST currently opens in pass 2 and needs
-the accepted-baseline lifecycle described above; CSPECTMAP is final-only; EXPORT
+Related paths to avoid misclassifying: BPLIST collects in pass 2 and opens at
+final-pass entry; CSPECTMAP is final-only; EXPORT
 can establish a default filename during parsing and `InitPass` opens the export
 file on entry to final emission. Listing files may open before the pass loop or
 on first source open, and SLD opens before final `InitPass`. These are distinct
@@ -911,8 +904,7 @@ repeated settling loop or speculative generation infrastructure in this batch.
 
 ### Small Standalone Follow-Ups
 
-Consider the breakpoint handoff above as an independent lifecycle refactor,
-with any deliberate I/O or diagnostic timing changes called out.
+The breakpoint lifecycle above is implemented in the three-pass assembler.
 
 When resuming N-pass work, start with the actual `updatePass` consumers and the
 characterization cases below, not another sweep of globals. High line coverage
@@ -965,7 +957,7 @@ forward mutable reads in the current assembler.
 4. Prototype an opt-in bounded phase-2 loop; test finite chains requiring 20+
 	 iterations, stable sources, cycles, drift, unresolved-zero states, and a clear
 	 iteration-limit definition. Rebase numeric/SMC/relocation records deliberately.
-5. Resolve diagnostics, BPLIST/open-file scheduling, scripts, absent-definition
+5. Resolve diagnostics, remaining output-file scheduling, scripts, absent-definition
 	 visibility, and stable-input assumptions before presenting it as production
 	 behavior. Keep the final phase single-shot and verify against accepted state.
 6. Document logical PASS2/ALLPASS repetition and the final symbol checks. Run
@@ -989,7 +981,7 @@ Use existing test homes and fixtures where suitable:
 	[relocation_issue_with_max_count.asm](../tests/relocate/relocation_issue_with_max_count.asm),
 	[relocation_mem_read.asm](../tests/relocate/relocation_mem_read.asm).
 
-Add coverage for zero output side effects on non-convergence, BPLIST reopening,
+Add coverage for zero output side effects on non-convergence, changed or absent BPLIST configuration,
 Lua execution counts, changed input detection policy, page-only/size-only symbol
 changes, removed trailing numeric labels, and final-phase divergence covered by
 existing consistency checks. Unnamed layout changes hidden by ORG can illustrate
@@ -1029,7 +1021,7 @@ looks feasible without the parser refactor or a dependency-graph rewrite.
 The important missing abstraction is a completed traversal with explicit identity,
 defined/referenced state, observable layout effects, provisional diagnostics, and
 controlled assembler-owned side effects. Named-label generations, smart-SMC
-rebasing, BPLIST, stale definitions, and final consistency diagnostics are concrete gaps,
+rebasing, stale definitions, and final consistency diagnostics are concrete gaps,
 not hypothetical polishing. The production feature is therefore a cross-cutting
 change, even if the driver diff is small. It is credible as an independent future
 project; it is not yet demonstrated to be a small pre-release enhancement. Shared
