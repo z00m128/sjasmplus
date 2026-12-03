@@ -667,9 +667,9 @@ SHELLEXEC are final-only. Preserve that gating. However:
 source. Phase 2 validates the directive and stores the first configuration with
 a valid filename, including its resolved path, format, and source position.
 The breakpoint writer owns the configuration. `BreakpointsInitPass()` clears
-it at the start of each non-final traversal and opens it, if present, before
-reading final-pass source. Opening no longer creates or
-truncates files during settling. Open failures remain errors at the `BPLIST`
+it at the start of each non-final traversal and opens the file, if configured,
+before reading final-pass source. Settling does not create or truncate that
+file. Open failures remain errors at the `BPLIST`
 location, but are now reported on entry to the final pass. If the chosen file
 cannot be opened, a duplicate declaration is not treated as a fallback.
 
@@ -692,13 +692,13 @@ diagnose unresolved numeric arguments at that boundary.
 | INCLUDELUA | Loads/executes the file only in pass 1, sharing the persistent VM | Keep scheduling; file selection must be ready then, not discovered through retries |
 | LUA PASS1 | Explicit user-selected discovery execution, not output metadata | Run once; do not replay to satisfy later forward dependencies |
 
-Related paths to avoid misclassifying: BPLIST collects in pass 2 and opens at
-final-pass entry; CSPECTMAP is final-only; EXPORT
-can establish a default filename during parsing and `InitPass` opens the export
-file on entry to final emission. Listing files may open before the pass loop or
-on first source open, and SLD opens before final `InitPass`. These are distinct
-owners, not evidence that all filenames require a pass-1 directive. Preserve
-existing scheduling unless a particular owner needs an N-pass lifecycle fix.
+CSPECTMAP is final-only. Without `--exp`, EXPORT retains the first inferred
+filename, even if the directive that supplied it disappears in a later
+traversal. `InitPass()` opens that file on entry to final emission. Preserve
+this behavior unless deliberately changing it; it is not BPLIST's latest-result
+policy. Listing files may open before the pass loop or on first source open,
+and SLD opens before final `InitPass()`. None of these timings implies that all
+output names must be fixed in discovery.
 
 Do not start final binary/debug/snapshot emission when settling fails. Once final
 emission starts, a mismatch can still be detected after bytes or files were
@@ -902,14 +902,21 @@ prefer changes useful in the three-pass assembler on their own: preserve
 observable behavior or justify and test a small bugfix separately. Do not add a
 repeated settling loop or speculative generation infrastructure in this batch.
 
-### Small Standalone Follow-Ups
+### Preparatory Refactor Closeout
 
-The breakpoint lifecycle above is implemented in the three-pass assembler.
+The 2026-12-03 `pass` audit found no further behavior-preserving refactor worth
+doing solely for N-pass. Keep the public stage checks. Fresh per-traversal
+context, numeric-label and relocation rollover, and BPLIST's latest-result
+policy are already in place. This is a starting point, not permission to repeat
+pass 2 by changing only the loop.
 
-When resuming N-pass work, start with the actual `updatePass` consumers and the
-characterization cases below, not another sweep of globals. High line coverage
-does not establish which traversal supplied data: pass-gated fixtures are useful
-for assertions about presence, absence, and diagnostic timing at boundaries.
+On resumption, start with `updatePass` and symbol visibility, then add a
+read-only convergence observer under the three-pass driver. Test which traversal
+supplied a value or diagnostic, not just whether the path ran. Smart-SMC's
+discovery-anchored positions are the main non-symbol flow issue; decide their
+ownership with the convergence design. Early diagnostics affect source-visible
+counters, and Lua PASS2/ALLPASS repeats in a persistent VM. Treat these as
+explicit policy and test work, not reasons to move more fields.
 
 ### Reset Mutable Values Between Existing Passes
 
@@ -981,8 +988,8 @@ Use existing test homes and fixtures where suitable:
 	[relocation_issue_with_max_count.asm](../tests/relocate/relocation_issue_with_max_count.asm),
 	[relocation_mem_read.asm](../tests/relocate/relocation_mem_read.asm).
 
-Add coverage for zero output side effects on non-convergence, changed or absent BPLIST configuration,
-Lua execution counts, changed input detection policy, page-only/size-only symbol
+Add coverage for no final emission on non-convergence, changed or absent BPLIST
+configuration, Lua execution counts, changed input detection policy, page-only/size-only symbol
 changes, removed trailing numeric labels, and final-phase divergence covered by
 existing consistency checks. Unnamed layout changes hidden by ORG can illustrate
 the limits of detection rather than define required behavior. In particular,
