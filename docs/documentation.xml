@@ -1204,9 +1204,13 @@ $c     hexadecimal
       to read WORD from virtual device memory (correct value is read only in last pass of assembling,
 	  in early passes the zero value is always returned), '{b address}' reads only BYTE.</para>
 
-      <para>It is possible to use parenthesis '(' and ')' to override the
-      precedence of the operators. The following operators may be used in
-      expressions:</para>
+      <para>Parentheses '(' and ')' override operator precedence. The binary
+      operator groups below, from multiplication through logical OR, are listed
+      from highest to lowest precedence, separated by blank lines. Operators
+      within each group have equal precedence and associate from left to right.
+      Prefix operators such as <code>~</code> and <code>low</code> bind more tightly
+      than those binary groups. For example, <code>2 &amp; 3 == 3</code> means
+      <code>2 &amp; (3 == 3)</code>, which evaluates to 2.</para>
 
       <para><programlisting>norel  norel L   <indexterm id="op_norel"><primary>norel</primary></indexterm>Label/symbol L will be treated as non-relocatable
 exist  exist L   <indexterm id="op_exist"><primary>exist</primary></indexterm>is label/symbol L defined in source (even when not used)
