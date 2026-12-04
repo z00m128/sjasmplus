@@ -1,5 +1,3 @@
-sizeof_label.asm(104): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: sizeof
-sizeof_label.asm(105): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: SIZEOF
 # file opened: sizeof_label.asm
   1   0000              ; design based on notes in Issue #16: https://github.com/z00m128/sjasmplus/issues/16
   2   0000
@@ -209,7 +207,9 @@ sizeof_label.2.i.asm(9): warning: There are labels in parent scope being SIZEOF-
 101   2364
 102   2364              ;;; check if sizeof is reserved keyword
 103   2364
+sizeof_label.asm(104): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: sizeof
 104   2364              sizeof:
+sizeof_label.asm(105): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: SIZEOF
 105   2364              SIZEOF:
 106   2364
 107   2364              ;;; non-standard edge cases
@@ -563,7 +563,7 @@ Value    Label
 0x0002   S_MyStruct.Item2
 0x0003   S_MyStruct.Item3
 0x2364   SIZEOF
-0x2364   sizeof
+0x2364 X sizeof
 0x2369   SmcLabel
 0x236B   Struct1
 0x236B   Struct1.Item1

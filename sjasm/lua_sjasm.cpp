@@ -277,7 +277,7 @@ static int lua_sj_get_label(const char *name) {
 static bool lua_sj_insert_label(const char *name, int address) {
 	int positionsAdded = addLuaSourcePositions();	// add known script positions to sourcePosStack vector
 	bool isLocal;
-	std::unique_ptr<char[]> fullName(ValidateLabel(isLocal, name, true, false));
+	std::unique_ptr<char[]> fullName(ValidateLabel(isLocal, name, true));
 	removeLuaSourcePositions(positionsAdded);
 	if (nullptr == fullName.get()) return false;
 	return LabelTable.Insert(fullName.get(), address, (isLocal ? LABEL_IS_LOCAL : 0));

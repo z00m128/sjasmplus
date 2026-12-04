@@ -206,12 +206,13 @@
       <para><variablelist>
 
           <varlistentry>
-            <term>Unreleased</term>
+            <term>Unreleased - 1.24.2</term>
             <listitem>
               <synopsis>
 - refactored: internal implementation of DEVICE memory management and SAVECDT
 - refactored: internal implementation of DEFINE data structures
 - refactored: internal implementation of assembling-pass state storage/logic
+- refactored labels: implementation of operator keywords check
 - fix redefinition of DEFINE not replacing the old value correctly
 - fix missed overflow errors for decimal literals
 </synopsis>

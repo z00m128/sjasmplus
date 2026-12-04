@@ -277,16 +277,6 @@ CPassContext& CurrentPass() {
 	return *passContext;
 }
 
-// reserve keywords in labels table, to detect when user is defining label colliding with keyword
-static void ReserveLabelKeywords() {
-	for (const char* keyword : {
-		"abs", "and", "exist", "high", "low", "mod", "norel", "not", "or", "pair", "shl", "shr", "sizeof", "u16", "xor",
-		"ABS", "AND", "EXIST", "HIGH", "LOW", "MOD", "NOREL", "NOT", "OR", "PAIR", "SHL", "SHR", "SIZEOF", "U16", "XOR"
-	}) {
-		LabelTable.ReserveKeyword(keyword);
-	}
-}
-
 static void InitPass() {
 	assert(sourcePosStack.empty());				// there's no source position [left] in the stack
 	Relocation::InitPass();
@@ -767,8 +757,6 @@ int main(int argc, char* argv[]) {
 
 	// open lists (if not set to "default" file name, then the OpenFile will handle it)
 	OpenList();
-
-	ReserveLabelKeywords();
 
 	do {
 		++pass;

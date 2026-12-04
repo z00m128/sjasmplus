@@ -12,6 +12,7 @@
 11    0000 ~            f0      byte 0
 12    0000                      ends
 13    0000
+structure.asm(14): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: mod
 14    0000                      module mod
 15    0000                      struct str
 16    0000 ~            f0      word 0

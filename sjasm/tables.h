@@ -30,6 +30,7 @@
 
 #include <map>
 #include <memory>
+#include <string_view>
 
 struct TextFilePos {
 	const char*		filename;
@@ -64,8 +65,10 @@ enum EStructureMembers {
 
 struct SLabelTableEntry;
 
-char* ValidateLabel(bool & isLocal, const char* naam, bool setNameSpace, bool ignoreCharAfter = false);
-char* ValidateLabel(const char* naam, bool setNameSpace, bool ignoreCharAfter = false);
+enum class KeywordCheck { Skip, Warn };
+void WarnIfKeyword(std::string_view name);
+char* ValidateLabel(bool & isLocal, const char* naam, bool setNameSpace, KeywordCheck keywordCheck = KeywordCheck::Warn, bool ignoreCharAfter = false);
+char* ValidateLabel(const char* naam, bool setNameSpace, KeywordCheck keywordCheck = KeywordCheck::Warn, bool ignoreCharAfter = false);
 char* ExportLabelToSld(const char* naam, const SLabelTableEntry* label);
 char* ExportModuleToSld(bool endModule = false);
 bool LabelExist(char*& p, aint& val);
@@ -89,7 +92,6 @@ constexpr uint16_t LABEL_IS_STRUCT_E = (1<<4);
 constexpr uint16_t LABEL_HAS_RELOC_TRAIT = (1<<5);
 constexpr uint16_t LABEL_IS_RELOC = (1<<6);
 constexpr uint16_t LABEL_IS_SMC = (1<<7);
-constexpr uint16_t LABEL_IS_KEYWORD = (1<<8);
 constexpr uint16_t LABEL_HAS_SIZE = (1<<9);		// SIZEOF(label) was used in source elsewhere, track it's size
 constexpr uint16_t LABEL_IS_LOCAL = (1<<10);	// track origin type of the label
 // constexpr uint16_t LABEL_IS_USED = (1<<?);	// currently not explicitly used in Insert(..) (calculated implicitly)
@@ -127,7 +129,6 @@ public:
 	CLabelTable(const CLabelTable&) = delete;
 	CLabelTable& operator=(CLabelTable const &) = delete;
 	CLabelTable() = default;
-	void ReserveKeyword(const char* name);
 	int Insert(const char* nname, aint nvalue, uint16_t traits = 0, page_t equPageNum = LABEL_PAGE_UNDEFINED);
 	int Update(char* name, aint value);
 	SLabelTableEntry* Find(const char* name, bool onlyDefined = false);

@@ -59,13 +59,30 @@ void CPassContext::ResetMainLabelPrefix() {
 }
 
 
+void WarnIfKeyword(std::string_view name) {
+	if (LASTPASS != pass) return;
+	using namespace std::string_view_literals;
+	static constexpr std::string_view operators[] = {
+		"abs"sv, "and"sv, "exist"sv, "high"sv, "low"sv, "mod"sv, "norel"sv, "not"sv,
+		"or"sv, "pair"sv, "shl"sv, "shr"sv, "sizeof"sv, "u16"sv, "xor"sv,
+		"ABS"sv, "AND"sv, "EXIST"sv, "HIGH"sv, "LOW"sv, "MOD"sv, "NOREL"sv, "NOT"sv,
+		"OR"sv, "PAIR"sv, "SHL"sv, "SHR"sv, "SIZEOF"sv, "U16"sv, "XOR"sv
+	};
+	for (std::string_view keyword : operators) {
+		if (name == keyword) {
+			WarningById(W_OPKEYWORD, keyword.data(), W_PASS3);
+			return;
+		}
+	}
+}
+
 // since v1.18.0:
 // The ignore invalid char after feature disconnected from "setNameSpace" to "ignoreCharAfter"
 // (it's for evaluating labels straight from the expressions, without copying them out first)
 // The prefix "!" is now recognized as "do not set main label" for following local labels
 // since v1.18.3:
 // Inside macro prefix "@." will create non-macro local label instead of macro's instance
-char* ValidateLabel(bool & local, const char* naam, bool setNameSpace, bool ignoreCharAfter) {
+char* ValidateLabel(bool & local, const char* naam, bool setNameSpace, KeywordCheck keywordCheck, bool ignoreCharAfter) {
 	local = false;
 	if (nullptr == naam || 0 == *naam || White(naam[0])) {
 		Error("Invalid (blank) labelname");
@@ -101,6 +118,9 @@ char* ValidateLabel(bool & local, const char* naam, bool setNameSpace, bool igno
 		Error("Invalid character after labelname", naam, SUPPRESS);
 		return nullptr;
 	}
+	if (KeywordCheck::Warn == keywordCheck && !local) {
+		WarnIfKeyword(std::string_view(naam, np - naam));
+	}
 	// calculate expected length of fully qualified label name
 	int labelLen = (np - naam), truncateAt = LABMAX;
 	if (LABMAX < labelLen) Error("Label too long", naam, IF_FIRST);	// non-fatal error, will truncate it
@@ -127,9 +147,9 @@ char* ValidateLabel(bool & local, const char* naam, bool setNameSpace, bool igno
 	return label;
 }
 
-char* ValidateLabel(const char* naam, bool setNameSpace, bool ignoreCharAfter) {
+char* ValidateLabel(const char* naam, bool setNameSpace, KeywordCheck keywordCheck, bool ignoreCharAfter) {
 	bool discardIsLocal;
-	return ValidateLabel(discardIsLocal, naam, setNameSpace, ignoreCharAfter);
+	return ValidateLabel(discardIsLocal, naam, setNameSpace, keywordCheck, ignoreCharAfter);
 }
 
 static char sldLabelExport[2*LINEMAX];
@@ -204,7 +224,7 @@ char* ExportModuleToSld(bool endModule) {
 // Leaves canonical name in "temp" global variable, if this is inside macro
 // returns table entry, preferring the one with "page defined", if multiple entries are found
 static SLabelTableEntry* SearchLabel(char*& p, bool setUsed, /*out*/ std::unique_ptr<char[]>& fullName) {
-	fullName.reset(ValidateLabel(p, false, true));
+	fullName.reset(ValidateLabel(p, false, KeywordCheck::Skip, true));
 	if (!fullName) return nullptr;
 	const bool global = '@' == *p;
 	const bool local = '.' == *p;
@@ -393,7 +413,6 @@ int CLabelTable::InsertPrepared(const char* name, SLabelTableEntry entry, page_t
 	const auto [labelIt, inserted] = symbols.try_emplace(name);
 	auto& label = labelIt->second;
 	if (!inserted) {
-		if (label.traits & LABEL_IS_KEYWORD) WarningById(W_OPKEYWORD, name, W_EARLY);
 		if (!(label.traits & LABEL_IS_DEFL) && LABEL_PAGE_UNDEFINED != label.page && !(label.updatePass < entry.updatePass)) return 0;
 		entry.used = label.used;
 		entry.size = label.size;
@@ -410,13 +429,6 @@ int CLabelTable::InsertPrepared(const char* name, SLabelTableEntry entry, page_t
 	updatePhAddressPageNumber(entry);
 	label = entry;
 	return 1;
-}
-
-void CLabelTable::ReserveKeyword(const char* name) {
-	SLabelTableEntry entry;
-	entry.value = -65536;
-	entry.traits = LABEL_IS_UNDEFINED | LABEL_IS_KEYWORD;
-	InsertPrepared(name, entry, LABEL_PAGE_UNDEFINED, false, LABEL_PAGE_UNDEFINED);
 }
 
 int CLabelTable::Insert(const char* nname, aint nvalue, uint16_t traits, page_t equPageNum) {
@@ -615,7 +627,6 @@ void CLabelTable::DumpSymbols() {
 	for (const symbol_map_t::key_type& name: order) {
 		const symbol_map_t::mapped_type& symbol = symbols.at(name);
 		if (isdigit((byte)name[0])) continue;
-		if (symbol.traits&LABEL_IS_KEYWORD) continue;
 		WriteLabelEquValue(name.c_str(), symbol.value, symfp);
 	}
 	fclose(symfp);
@@ -1214,7 +1225,7 @@ void CStructure::CopyMembers(CStructure* st, char*& lp) {
 static void InsertSingleStructLabel(const bool setNameSpace, char *name, const bool isRelocatable, const aint value, const bool isDefine = true) {
 	// "isDefine" case already has namespaced-full-name, don't add namespace twice by ValidateLabel
 	bool isLocal = false;
-	std::unique_ptr<char[]> tempFullName(isDefine ? nullptr : ValidateLabel(isLocal, name, setNameSpace));
+	std::unique_ptr<char[]> tempFullName(isDefine ? nullptr : ValidateLabel(isLocal, name, setNameSpace, KeywordCheck::Skip));
 	if (!isDefine && !tempFullName) return;		// invalid labelname reported by ValidateLabel
 	char *fullName = isDefine ? name : tempFullName.get();
 	if (pass == LASTPASS) {

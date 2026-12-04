@@ -1,9 +1,9 @@
-relocation_norel_operator.asm(5): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: norel
 # file opened: relocation_norel_operator.asm
  1    0000                  ORG $1000
  2    1000
  3    1000                  RELOCATE_START
  4    1000
+relocation_norel_operator.asm(5): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: norel
  5    1000 C3 00 10     norel:  jp norel        ; "norel" as label itself (should relocate) +warning about keyword
  6    1003 C3 00 10         jp norel norel      ; should not relocate
  7    1006

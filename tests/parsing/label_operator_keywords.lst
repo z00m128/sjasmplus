@@ -1,0 +1,71 @@
+# file opened: label_operator_keywords.asm
+ 1    0000                  IFUSED xor          ; since v1.24.2 the operator keywords are not reserved as "used" labels any more
+ 2    0000 ~                    ASSERT 0
+ 3    0000                  ENDIF
+ 4    0000
+ 5    0000              module1.not:            ; bypassing detection of keyword by using prefix "module1." - accepted deficiency in detection implementation
+ 6    0000                  MODULE module1
+ 7    0000                      ASSERT exist(not)       ; usage of reserved keyword doesn't warn, only definition may
+ 8    0000                  ENDMODULE
+ 9    0000
+10    0000                  MODULE module2      ; test keyword detection inside module
+label_operator_keywords.asm(11): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: not
+11    0000              not:
+label_operator_keywords.asm(12): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: NOT
+12    0000              NOT:
+label_operator_keywords.asm(13): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: low
+13    0000              @low:
+14    0000              Not:        ; valid, not a keyword (capitalized)
+15    0000              .not:       ; valid, not a keyword (local label)
+16    0000                  ENDMODULE
+label_operator_keywords.asm(17): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: NOT
+17    0000              !NOT:                   ; detection of keyword should work also with @/! control prefixes
+18    0000
+19    0000                  DUP 3, mod          ; DUP should warn about keyword only once
+label_operator_keywords.asm(19): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: mod
+20    0000             >        ASSERT @mod < 3
+20    0000             >        ASSERT @mod < 3
+20    0000             >        ASSERT @mod < 3
+21    0000                  EDUP
+22    0000
+label_operator_keywords.asm(23): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: xor
+23    0000                  MODULE xor          ; module names are checked too
+24    0000                  ENDMODULE
+25    0000
+label_operator_keywords.asm(26): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: and
+26    0000                  STRUCT and          ; structure type also defines a size symbol
+27    0000 ~            field   BYTE
+28    0000 ~            xor     BYTE            ; member names are only used qualified, no warning
+29    0000                  ENDS
+30    0000
+label_operator_keywords.asm(31): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: shl
+31    0000 00 00        shl:    and             ; instance label warns, use of structure type does not
+32    0002                  ASSERT 2 == @and
+33    0002                  ASSERT 1 == and.xor
+34    0002                  ASSERT 1 == shl.xor - @shl
+35    0002
+36    0002                  LUA ALLPASS
+37    0002 ~                    assert(sj.insert_label("u16", 123))
+label_operator_keywords.asm(37): warning[opkeyword]: [LUA] Label collides with one of the operator keywords, try capitalizing it or other name: u16
+38    0002                  ENDLUA
+39    0002                  ASSERT 123 == @u16
+40    0002
+# file closed: label_operator_keywords.asm
+
+Value    Label
+------ - -----------------------------------------------------------
+0x0002   and
+0x0000 X and.field
+0x0001   and.xor
+0x0000 X low
+0x0002   mod
+0x0000 X module1.not
+0x0000 X module2.NOT
+0x0000 X module2.Not
+0x0000 X module2.not
+0x0000 X module2.Not.not
+0x0000 X NOT
+0x0000   shl
+0x0000 X shl.field
+0x0001   shl.xor
+0x007B   u16

@@ -1,4 +1,3 @@
-labels_syntax_and_find.asm(207): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: exist
 labels_syntax_and_find.asm(219): error: Duplicate label: exist
 # file opened: labels_syntax_and_find.asm
   1   0000                  OUTPUT "labels_syntax_and_find.bin"
@@ -245,8 +244,9 @@ labels_syntax_and_find.asm(167): error: Unexpected: cpl
 204   415F                  ENDMODULE
 205   415F
 206   415F                  ; errors reporting for exist
+labels_syntax_and_find.asm(207): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: exist
 labels_syntax_and_find.asm(207): warning: Label has different value in pass 3: previous value 16755 not equal 16735
-207   415F              exist:              ; warning about reserved keyword (at top of listing, because early pass)
+207   415F              exist:              ; warning about reserved keyword
 208   415F 5F 41            DW exist        ; no error, but assembles as label
 labels_syntax_and_find.asm(209): error: Unexpected: 3xist
 209   4161 5F 41            DW exist 3xist  ; unexpected "3xist"
@@ -267,6 +267,7 @@ labels_syntax_and_find.asm(216): error: Unexpected: (exi$t)
 labels_syntax_and_find.asm(217): error: Invalid character at start of labelname: @exi)
 217   4171 5F 41            DW exist(@@exi) ; invalid label name + unexpected
 218   4173
+labels_syntax_and_find.asm(219): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: exist
 labels_syntax_and_find.asm(219): warning: Label has different value in pass 3: previous value 16735 not equal 16755
 219   4173              exist:              ; error Duplicate label: another code path exercised for test coverage
 220   4173

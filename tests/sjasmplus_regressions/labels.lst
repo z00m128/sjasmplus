@@ -6,6 +6,7 @@
  5    8002 00           .label  nop
  6    8003 C9           label   ret
  7    8004
+labels.asm(8): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: mod
  8    8004                      module mod
  9    8004 04 80        label   dw label
 10    8006 03 80        .label  dw @label

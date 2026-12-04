@@ -544,6 +544,7 @@ static void dirMODULE() {
 	LabelTable.SizeBoundary(CLabelTable::BOUNDARY_ALL);	// start of module is hard SIZEOF-boundary
 	char* n = GetID(lp);
 	if (n && (nullptr == STRCHR(n, '.'))) {
+		WarnIfKeyword(n);
 		auto& moduleName = CurrentPass().moduleName;
 		CurrentPass().sourceBlockLevel += 2;
 		if (moduleName[0]) STRCAT(moduleName, LINEMAX-1-strlen(moduleName), ".");
@@ -1433,7 +1434,7 @@ static bool dirIfusedIfnused(char* & id) {
 			return false;
 		}
 	} else {
-		std::unique_ptr<char[]> validLabel(ValidateLabel(lp, false, true));
+		std::unique_ptr<char[]> validLabel(ValidateLabel(lp, false, KeywordCheck::Skip, true));
 		if (validLabel) {
 			id = STRDUP(validLabel.get());
 			while (islabchar(*lp)) ++lp;	// advance lp beyond parsed label (valid chars only)
@@ -1809,7 +1810,7 @@ static void dirSTRUCT() {
 	CStructure* st;
 	aint offset = 0;
 	SkipBlanks();
-	std::unique_ptr<char[]> validLabel(ValidateLabel(lp, false, true));
+	std::unique_ptr<char[]> validLabel(ValidateLabel(lp, false, KeywordCheck::Warn, true));
 	if (!validLabel) {	// ValidateLabel() reports illegal name as "label" ... welp... good enough.
 		SkipToEol(lp);
 		return;
@@ -1993,13 +1994,15 @@ static void dirEDUP() {
 	assert(!sourcePosStack.empty());
 	const TextFilePos oSourcePos = sourcePosStack.back();
 	aint currentRepeatIndex = 0;
+	auto keywordCheck = KeywordCheck::Warn;
 	while (CurrentPass().sourceActive && dup.Lines && shouldRepeat(dup)) {
 		sourcePosStack.back() = dup.sourcePos;
 		replays.top() = dup.Lines;
 		assert(replays.top());
 		if (*replays.top()->string) {
 			// if the DUP has index variable, the first "line" is the variable name, set it up to current index
-			std::unique_ptr<char[]> indexVar(ValidateLabel(replays.top()->string,  false));
+			std::unique_ptr<char[]> indexVar(ValidateLabel(replays.top()->string, false, keywordCheck));
+			keywordCheck = KeywordCheck::Skip;
 			if (indexVar.get() &&
 				!LabelTable.Insert(indexVar.get(), currentRepeatIndex, LABEL_IS_DEFL) &&
 				0 == currentRepeatIndex &&

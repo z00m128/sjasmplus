@@ -204,7 +204,7 @@ m3nlabel:
     ENDMODULE
 
     ; errors reporting for exist
-exist:              ; warning about reserved keyword (at top of listing, because early pass)
+exist:              ; warning about reserved keyword
     DW exist        ; no error, but assembles as label
     DW exist 3xist  ; unexpected "3xist"
     DW exist e\ist  ; unexpected "\ist" ("e") is picked up as label to check existence = 0
