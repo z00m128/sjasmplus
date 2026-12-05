@@ -96,6 +96,7 @@
  83   601F 00               nop
  83   6020 00            nop
  83   6021 00            nop         ; old syntax, should still produce 3x nop
+indent_labels.asm(84): warning[instrkeyword]: Label collides with an instruction mnemonic: nop
  84   6022 00           nop:nop
  84   6023 00            nop        ; new enhancement, 1x label "nop", 2x nop
  85   6024 00            nop               ; this is legal instruction nop, indentation doesn't enforce label to be used

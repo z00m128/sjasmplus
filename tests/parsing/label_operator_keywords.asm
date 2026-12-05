@@ -37,3 +37,32 @@ shl:    and             ; instance label warns, use of structure type does not
         assert(sj.insert_label("u16", 123))
     ENDLUA
     ASSERT 123 == @u16
+
+    OPT --syntax=i
+i:                     ; register name
+NOP:                   ; instruction mnemonic
+ALIGN:                 ; directive name
+ldh:                   ; LR35902 mnemonic, quiet on Z80
+nextreg:               ; Z80N mnemonic, quiet without --zxnext
+NoP:                   ; mixed-case spellings stay quiet
+IxH:
+AlIgN:
+    OPT -Wno-regkeyword
+r:                     ; register warning disabled
+RET:                   ; instruction warning still enabled
+    OPT -Wregkeyword -Wno-instrkeyword
+JP:                    ; instruction warning disabled
+IY:                    ; register warning enabled again
+    OPT -Winstrkeyword -Wno-dirkeyword
+SECTION:               ; ordinary label
+ASSERT:                ; directive warning disabled
+    OPT -Wdirkeyword
+ORG:                   ; dirkeyword-ok
+DC:                    ; directive warning enabled again
+
+    OPT -Wno-opkeyword
+xor:                   ; instruction warning when operator warning is disabled
+    OPT -Wopkeyword
+OR:                    ; opkeyword-ok
+AND:                   ; opkeyword-ok instrkeyword-ok
+XOR:                   ; instrkeyword-ok

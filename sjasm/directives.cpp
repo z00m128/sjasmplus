@@ -33,6 +33,10 @@
 CFunctionTable DirectivesTable;
 CFunctionTable DirectivesTable_dup;
 
+bool IsDirectiveKeyword(std::string_view name) {
+	return DirectivesTable.Contains(name) || DirectivesTable_dup.Contains(name);
+}
+
 int ParseDirective(bool beginningOfLine)
 {
 	char* olp = lp;

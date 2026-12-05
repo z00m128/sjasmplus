@@ -193,6 +193,9 @@ const char* W_SLD_SWAP = "sldswap";
 const char* W_OUT0 = "out0";
 const char* W_BACKSLASH = "backslash";
 const char* W_OPKEYWORD = "opkeyword";
+const char* W_REGKEYWORD = "regkeyword";
+const char* W_INSTRKEYWORD = "instrkeyword";
+const char* W_DIRKEYWORD = "dirkeyword";
 const char* W_BE_HOST = "behost";
 const char* W_FAKE = "fake";
 const char* W_ENABLE_ALL = "all";
@@ -346,6 +349,24 @@ static messages_map w_texts = {
 			"Warn when symbol name collides with operator keyword."
 		}
 	},
+	{ W_REGKEYWORD,
+		{ true,
+			"Label collides with a register name",
+			"Warn when symbol name matches a register."
+		}
+	},
+	{ W_INSTRKEYWORD,
+		{ true,
+			"Label collides with an instruction mnemonic",
+			"Warn when symbol name matches an instruction mnemonic."
+		}
+	},
+	{ W_DIRKEYWORD,
+		{ true,
+			"Label collides with a directive name",
+			"Warn when symbol name matches a directive."
+		}
+	},
 	{ W_BE_HOST,
 		{ true,
 			"Big-endian host detected: support is experimental, please report any issues",
@@ -437,17 +458,20 @@ void Warning(const char* message, const char* badValueMessage, EWStatus type) {
 	WarningImpl(nullptr, message, badValueMessage, type);
 }
 
-void WarningById(const char* id, const char* badValueMessage, EWStatus type) {
-	if (isInactiveTypeInCurrentPass(type)) return;
-
-	// id-warnings could be suppressed by "id-ok" anywhere in eol comment
-	if (suppressedById(id)) return;
-
-	const messages_map::const_iterator idMessage = w_texts.find(id);	// searching by id POINTER!
+static messages_map::const_iterator activeWarningById(const char* id, EWStatus type) {
+	if (isInactiveTypeInCurrentPass(type)) return w_texts.end();
+	const auto idMessage = w_texts.find(id);	// searching by id POINTER!
 	assert(idMessage != w_texts.end());
+	return warning_state(*idMessage) && !suppressedById(id) ? idMessage : w_texts.end();
+}
 
-	if (!idMessage->second.enabled) return;
-	WarningImpl(id, idMessage->second.txt, badValueMessage, type);
+bool IsWarningActive(const char* id, EWStatus type) {
+	return activeWarningById(id, type) != w_texts.end();
+}
+
+void WarningById(const char* id, const char* badValueMessage, EWStatus type) {
+	const auto idMessage = activeWarningById(id, type);
+	if (idMessage != w_texts.end()) WarningImpl(id, idMessage->second.txt, badValueMessage, type);
 }
 
 void WarningById(const char* id, int badValue, EWStatus type) {

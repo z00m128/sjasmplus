@@ -405,14 +405,6 @@ namespace Options {
 				case 'b': syx.MemoryBrackets = 1; break;
 				// B - memory access brackets [] required (default = relaxed syntax)
 				case 'B': syx.MemoryBrackets = 2; break;
-				// l L - warn/error about labels using keywords (default = no message)
-				case 'l':
-				case 'L':
-				{
-					const char this_option_is[2] = { syntaxOption, 0 };
-					Error("Syntax option not implemented yet", this_option_is, PASS03);
-					break;
-				}
 				// i - case insensitive instructions/directives (default = same case required)
 				case 'i': syx.CaseInsensitiveInstructions = true; break;
 				// w - warnings option: report warnings as errors

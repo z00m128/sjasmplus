@@ -23,15 +23,6 @@ Parser, syntax and safety
     implementation; preserve existing literal syntax unless deliberately changed.
     Reference: https://en.cppreference.com/w/c/language/escape
 
-[Task] Implement --syntax=l and --syntax=L keyword-label diagnostics
-    l should warn and L should error when a keyword (register, instruction, etc.) is
-    used as a label. Both are documented as unimplemented; parseSyntaxValue() in
-    sjasm/sjasm.cpp currently reports "Syntax option not implemented yet".
-    Turn the documented example "hl: Ld a,(hl),,de,hl" into a docs example test once
-    supported. Consult the --syntax description in docs/documentation.xml for the
-    combined --syntax=faBil behavior. Lowercase i already controls case-insensitive
-    instructions/directives; it does not make labels case-insensitive.
-
 [Research] Refactor C-string wrappers and audit buffer limits
     STRCPY ignores its size argument; STRCAT passes it to strncat as an append
     limit, not destination capacity. Repeated STRCAT calls in sjasm/io_err.cpp
@@ -192,8 +183,8 @@ String operators and substitution design
 [Idea] Uppercase/case-insensitive label handling
     Original proposal: --syntax=I would uppercase label definitions and references;
     this would require label-handling refactoring. No such implemented option is
-    established by this note. Keep separate from existing --syntax=i and the
-    proposed l/L keyword-label diagnostics.
+    established by this note. Existing --syntax=i affects instruction and
+    directive parsing only; labels remain case-sensitive.
 
 [Research] Remaining macro/DEFINE substitution proposals
     Current rules are documented in docs/documentation.xml, "Substitution and
@@ -224,9 +215,9 @@ The intended compatibility break could be larger than the v1.07 to v1.14 changes
     see docs/n-pass-research.md. No implementation or syntax selected.
 
 [Idea] Stricter syntax defaults and C++-like literals
-    Revisit defaults; the old sketch was --syntax=abflL, but l/L are alternative
-    warning/error policies, so the exact combination must be decided, not copied.
-    Review other relaxed or ambiguous syntax.
+    Revisit defaults. The manual recommends --syntax=abfw for new projects;
+    it is not the assembler default. Review other relaxed or ambiguous syntax
+    and possible promotion of warnings to errors.
     Consider requiring an explicit INCBIN offset when supplying a length:
     use INCBIN "file",0,length instead of INCBIN "file",,length.
     Review escaped apostrophes, escape case sensitivity, and other character/string

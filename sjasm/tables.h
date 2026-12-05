@@ -151,7 +151,7 @@ public:
 };
 
 typedef void (*function_fn_t)(void);
-typedef std::map<std::string, function_fn_t> function_map_t;
+typedef std::map<std::string, function_fn_t, std::less<>> function_map_t;
 
 class CFunctionTable {
 private:
@@ -163,6 +163,7 @@ public:
 	int Insert(const char*, function_fn_t);
 	int insertd(const char*, function_fn_t);
 	int zoek(const char*);
+	bool Contains(std::string_view name) const;
 };
 
 struct TemporaryLabel {

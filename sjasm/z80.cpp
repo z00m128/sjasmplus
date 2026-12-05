@@ -41,6 +41,10 @@ namespace Z80 {
 
 	static CFunctionTable OpCodeTable;
 
+	bool IsMnemonicKeyword(std::string_view name) {
+		return OpCodeTable.Contains(name);
+	}
+
 	void GetOpCode() {
 		char* n;
 		// reset alternate result flag in ParseExpression part of code

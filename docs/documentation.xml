@@ -209,6 +209,7 @@
             <term>Unreleased - 1.24.2</term>
             <listitem>
               <synopsis>
+- added id-warnings about reserved keywords used for label names
 - refactored: internal implementation of DEVICE memory management and SAVECDT
 - refactored: internal implementation of DEFINE data structures
 - refactored: internal implementation of assembling-pass state storage/logic
@@ -564,19 +565,19 @@
   B      memory/I/O access brackets [] required (default = relaxed syntax, [] allowed as extra)
   f F    Fake instructions: warning / disabled (default = enabled)
   i      Case insensitive instructions/directives (default = same case required)
-&dagger; <emphasis>l L    Keyword labels (registers, instructions, ...): warning / error (default = silent)</emphasis>
   M      Alias "m" and "M" for "(hl)" to cover 8080-like syntax: ADD A,M
   s      Use only "simple" whole-word substitutions, no sub-words
-  w      Warnings option: report warnings as errors
-  m      *REMOVED* in v1.20.0, use -Wno-rdlow</synopsis>
-  &dagger; work in progress: options "l" and "L" are not implemented yet, following example is then
-  not working correctly either.
+  w      Warnings option: report warnings as errors</synopsis>
   </para>
   <para>
-  I.e. <code>--syntax=faBil</code> will modify parser to process source line
-  <programlisting>hl:  Ld a,(hl),,de,hl</programlisting>
-  in a way to produce warnings about keyword "hl" being used for label, about fake instruction
-  being used (ld de,hl) and assemble <code>(hl)</code> as numeric expression, not memory access.
+  For example, assemble the following with <code>--syntax=faBi</code>:
+  <programlisting>value EQU 42
+      Ld a,(value),,de,hl,,a,[hl]</programlisting>
+  The <code>i</code> option accepts the mixed-case <code>Ld</code>, and <code>a</code> option makes
+  <code>,,</code> separate the three operand groups. With <code>B</code> option <code>(value)</code>
+  is an immediate expression, while <code>[hl]</code> accesses memory. The <code>f</code> option
+  warns about the fake instruction <code>ld de,hl</code>, which expands to <code>ld d,h</code>
+  followed by <code>ld e,l</code>.
   Warnings on fake instructions can be suppressed for particular line by adding any end-of-line
   comment containing string "fake", i.e. "<code>ld de,hl ; fake DE=HL</code>" will assemble
   without warning. The "F" option is identical to "--nofakes" and preferred.
@@ -642,6 +643,15 @@ file.asm(1): warning[rdlow]: Reading memory at low address: 8</programlisting>
     OPT -Wtrdext3                ; re-enable "trdext3" warning for following code
 ; ...</programlisting>
 		</para>
+    <para>
+      Keyword warnings are enabled by default for labels that match an operator (<code>opkeyword</code>),
+      a register (<code>regkeyword</code>), an instruction mnemonic in the active opcode table
+      (<code>instrkeyword</code>), or a directive (<code>dirkeyword</code>). Only all-lowercase
+      and all-uppercase spellings are checked:
+      <programlisting>xor:    ; warns with opkeyword
+XOR:    ; opkeyword-ok: warns with instrkeyword instead
+OR:     ; opkeyword-ok instrkeyword-ok: no keyword warning</programlisting>
+    </para>
 		<para>
 			Warnings without id can't be suppressed and generally should happen only when the source
 			code has actual bug (in our opinion) and can be modified to fix the warning, or when you
@@ -899,9 +909,9 @@ forwardLabel.x:         ; label to be forward-referenced from within macro
       labels:<programlisting>Kip
 KIP
 Kip@@
-MAIN.loop?</programlisting>It is possible to use mnemonics, pseudo-ops and
-      register names as labels but it is not advised to do so (expression operator keyword used
-      as label will emit warning, and is also not advised). Also note that
+MAIN.loop?</programlisting>It is possible to use operator keywords, mnemonics, pseudo-ops and
+  register names as labels, but doing so can trigger a <link linkend="s_id_warnings">keyword warning</link>.
+  Also note that
       the identifiers defined with the DEFINE pseudo-op use another name
       space.</para>
 

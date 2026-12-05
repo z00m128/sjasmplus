@@ -1,9 +1,9 @@
-error: Syntax option not implemented yet: l
+error: Unrecognized syntax option: l
 error: Unrecognized syntax option: @
 # file opened: syntax_abfl.asm
  1    0000              ; SYNTAX option "abfl@":
  2    0000              ;  @ is error "unrecognized" (but outside of list file!)
- 3    0000              ;  l is "unimplemented yet" (comments below are for future implementation)
+ 3    0000              ;  l got removed ("unrecognized" error as well)
 syntax_abfl.asm(4): warning[fake]: Fake instruction: ld      bc,hl
  4    0000 44 4D            ld      bc,hl       ; warning
  5    0002 44 4D            ld      bc,hl       ; warning removed by using "fake" in this comment
@@ -12,6 +12,7 @@ syntax_abfl.asm(4): warning[fake]: Fake instruction: ld      bc,hl
  8    0007 44 4D            ld      b,h,,c,l    ; ld b,h : ld c,l (same as first fake)
 syntax_abfl.asm(9): error: Unexpected: , c,l
  9    0009 44               ld      b,h, c,l    ; error
+syntax_abfl.asm(10): warning[regkeyword]: Label collides with a register name: hl
 10    000A              hl:                     ; warning
 11    000A 7E               ld      a,(hl)      ; OK: memory reference
 12    000B 7E               ld      a,[hl]      ; OK: memory reference

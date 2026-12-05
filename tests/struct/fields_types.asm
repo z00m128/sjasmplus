@@ -91,7 +91,7 @@ d22     str     {'!'{'!',{'!'}'!'}}                                 : ALIGN   4,
     ; "_!BCDEFGHIJKLMNOPQRSTUVWXYZabcdd!!!56\n\n\n"
 d23     str     {'!'{'!',{}'!'}}                                    : ALIGN   4, "\n"
     ; "_!BCDEFGHIJKLMNOPQRSTUVWXYZabcdd!3!56\n\n\n"
-@d24    str     {'!'{'!',{},'!'}}                                   : ALIGN   4, "\n"
+d024    str     {'!'{'!',{},'!'}}                                   : ALIGN   4, "\n"
     ; "_!BCDEFGHIJKLMNOPQRSTUVWXYZabcdd!3!56\n\n\n"
 
 ;; value warnings

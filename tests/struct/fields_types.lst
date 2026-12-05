@@ -322,7 +322,7 @@
  92   8394 36
  92   8395 0A 0A 0A       ALIGN   4, "\n"
  93   8398                  ; "_!BCDEFGHIJKLMNOPQRSTUVWXYZabcdd!3!56\n\n\n"
- 94   8398 5F 21 42 43  @d24    str     {'!'{'!',{},'!'}}
+ 94   8398 5F 21 42 43  d024    str     {'!'{'!',{},'!'}}
  94   839C 44 45 46 47
  94   83A0 48 49 4A 4B
  94   83A4 4C 4D 4E 4F
@@ -399,6 +399,28 @@ Value    Label
 0x8049 X d02.m16.sub0.sm00
 0x804B X d02.m16.sub1
 0x804B X d02.m16.sub1.sm00
+0x8398 X d024
+0x8399 X d024.m00
+0x839A X d024.m01
+0x839B X d024.m02
+0x839C X d024.m03
+0x839E X d024.m04
+0x83A0 X d024.m05
+0x83A2 X d024.m06
+0x83A5 X d024.m07
+0x83A9 X d024.m08
+0x83AD X d024.m09
+0x83B1 X d024.m10
+0x83B2 X d024.m11
+0x83B3 X d024.m12
+0x83B4 X d024.m13
+0x83B5 X d024.m14
+0x83B6 X d024.m15
+0x83B8 X d024.m16
+0x83B9 X d024.m16.sub0
+0x83B9 X d024.m16.sub0.sm00
+0x83BB X d024.m16.sub1
+0x83BB X d024.m16.sub1.sm00
 0x8050 X d03
 0x8051 X d03.m00
 0x8052 X d03.m01
@@ -861,28 +883,6 @@ Value    Label
 0x8391 X d23.m16.sub0.sm00
 0x8393 X d23.m16.sub1
 0x8393 X d23.m16.sub1.sm00
-0x8398 X d24
-0x8399 X d24.m00
-0x839A X d24.m01
-0x839B X d24.m02
-0x839C X d24.m03
-0x839E X d24.m04
-0x83A0 X d24.m05
-0x83A2 X d24.m06
-0x83A5 X d24.m07
-0x83A9 X d24.m08
-0x83AD X d24.m09
-0x83B1 X d24.m10
-0x83B2 X d24.m11
-0x83B3 X d24.m12
-0x83B4 X d24.m13
-0x83B5 X d24.m14
-0x83B6 X d24.m15
-0x83B8 X d24.m16
-0x83B9 X d24.m16.sub0
-0x83B9 X d24.m16.sub0.sm00
-0x83BB X d24.m16.sub1
-0x83BB X d24.m16.sub1.sm00
 0x0025 X str
 0x0001 X str.m00
 0x0002 X str.m01

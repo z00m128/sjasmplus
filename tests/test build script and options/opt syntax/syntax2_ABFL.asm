@@ -1,5 +1,5 @@
 ; SYNTAX option "aBFL":     (used to be "ABFL", but "A" was removed)
-;  L is "unimplemented yet" (comments below are for future implementation)
+;  L was removed as well, instead id-warnings about reserved keyword were added
     ld      bc,hl       ; error
     ld      bc,hl       ; still error even with "fake" in this comment
     sub     a,b         ; sub b
@@ -8,8 +8,8 @@
     ld      b,h,,c,l    ; ld b,h : ld c,l
     ld      b,h``c,l    ; error
     ld      b,h, c,l    ; error
-hl:                     ; error
-    ld      a,(hl)      ; expression error  ; with "L" unimplemented this actually works as LD a,8
+hl:                     ; warning about reserved keyword
+    ld      a,(hl)      ; works as LD a,8
     ld      a,[hl]      ; memory reference
 
     ; B mode requires square brackets for I/O addresses too

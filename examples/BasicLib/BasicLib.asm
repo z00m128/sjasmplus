@@ -34,8 +34,8 @@
 
 ;; Basic token definitions
 ;;
-;;  Note:  absx notx orx andx  are used
-;;  due to conflict with SjASMPlus operators
+;;  Note: absx notx orx andx inx outx ifx are used
+;;  to avoid collisions with SjASMPlus operators, instructions and directives.
 ;;
 ;;  If you have conflict with another labels
 ;;  you can encapsulate your basic by this way:
@@ -77,7 +77,7 @@ sqr		equ	#Bb
 sgn		equ	#Bc
 absx		equ	#Bd
 peek		equ	#Be
-in		equ	#Bf
+inx		equ	#Bf
 usr		equ	#C0
 str		equ	#C1
 chr		equ	#C2
@@ -106,7 +106,7 @@ flash		equ	#Db
 bright		equ	#Dc
 inverse		equ	#Dd
 over		equ	#De
-out		equ	#Df
+outx		equ	#Df
 lprint		equ	#E0
 llist		equ	#E1
 stop		equ	#E2
@@ -135,7 +135,7 @@ run		equ	#F7
 save		equ	#F8
 rand		equ	#F9
 randomize	equ	#F9
-if		equ	#Fa
+ifx		equ	#Fa
 cls		equ	#Fb
 draw		equ	#Fc
 clear		equ	#Fd

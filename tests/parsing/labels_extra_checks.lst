@@ -1,6 +1,7 @@
 # file opened: labels_extra_checks.asm
  1    0000                          ORG     0x1000
  2    1000
+labels_extra_checks.asm(3): warning[instrkeyword]: Label collides with an instruction mnemonic: nop
  3    1000 00           nop:        nop
  4    1001 21 00 10                 ld      hl,nop
  5    1004 21 00 10                 ld      hl,@nop

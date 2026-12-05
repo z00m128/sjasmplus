@@ -30,7 +30,7 @@
 ## Assembler Architecture: Three-Pass Model
 Understanding the pass structure is critical for feature development:
 - **Pass 1 & 2**: Dry runs that define labels, compute expression values, and validate structure. NO machine code is emitted.
-- **Pass 3**: Emits actual machine code. Code size must match Pass 2 for correctness; mismatches indicate label/expression evaluation errors.
+- **Pass 3**: Emits actual machine code. Forward references depend on stable layout and symbol values from Pass 2. Do not assume drift always stops assembly: an ordinary label whose value changes can produce a warning and be updated in Pass 3.
 - **Device (virtual memory)**: Acts as an extended memory array. In-memory assembly enables post-fact directives (e.g., `SAVEBIN`) and iterative content manipulation (reassemble over existing memory, save variants). Without a device, output is "pipe mode" (streaming) and doesn't support these features.
 - **Implication**: Some features (e.g., memory-dependent directives) require virtual memory; validate test cases with both pipe mode and device mode.
 
@@ -42,7 +42,7 @@ Understanding the pass structure is critical for feature development:
   - Unit tests use custom test runners in `cpp-src-tests/`.
   - Many usage examples double as integration tests in `examples/` and `tests/`.
 - **Documentation:**
-  - Main docs: `docs/documentation.html` (generated from `docs/documentation.xml`), also available online.
+  - Edit [the DocBook source](../docs/documentation.xml), not the generated HTML. See [the documentation guide](../docs/README.md) for prerequisites and validation (`xmllint --nonet --noout --valid docs/documentation.xml`).
   - Build/install: `Makefile`, `INSTALL.md`.
   - **Architecture & design**: The "Assembling Process" chapter covers core mechanics (three-pass model, per-line substitution rules, macro expansion). Reference this when understanding how features interact across passes.
   - Long-standing documentation gaps (e.g., #37 on substitution rules, #182 on pass mechanics) are best addressed via integrated explanatory chapters, not scattered feature notes.
@@ -55,8 +55,8 @@ Understanding the pass structure is critical for feature development:
   - Tests in `tests/` run the actual assembler end-to-end and compare outputs. In common terminology these are integration tests, but within this project they are the feature/unit tests used to develop and regress individual assembler behaviors.
   - `make test TEST=<folder-prefix>` is the normal way to run a focused subset of these feature tests during development.
   - Broader assembly projects live in `tests/integration/` and `examples/`; these exercise complete usage scenarios rather than targeting one implementation feature.
-  - `tests/` tests consist of main .asm file, all related files must have identical stem name, providing listing file .lst will allow for assembling errors (as long as listing does match, ie. errors were listed), otherwise test must assemble without errors. If assembling without errors is expected, test should rather produce binary to compare end result.
-  - listing files contain source files names as they are opened/closed, their line numbers, memory address and emitted machine code bytes and original source with some substitutions applied. Error and warning messages are also included on separate lines ahead of the line causing them.
+  - See the [test authoring guide](../tests/README.md) for fixture layout, include files, and runner options. Options and expected outputs use the main `.asm` file's stem and may live next to it or in `<stem>.config/`.
+  - Use `.lst` or `.msglst` snapshots to check diagnostics and listing output, and binary comparisons to check emitted files. With a listing snapshot, the diff result replaces the assembler exit status, so expected assembly errors can be tested. Without a snapshot or custom runner, assembly must succeed.
   - To add a feature test, create a `.asm` file in the appropriate `tests/` subfolder and add its expected listing/binary outputs as needed. Run the matching subset with `make test TEST=<folder-prefix>` while developing; `ContinuousIntegration/test_folder_tests.sh` is also used by the full `make test` target and CI.
 - **Examples as tests:**
   - Many `.asm` files in `examples/` and `tests/` are used for regression and feature testing.
@@ -83,7 +83,7 @@ Understanding the pass structure is critical for feature development:
 - **Incremental testing**: Add `.asm` test files first, generate `.lst` or binary, patch expected results, then implement feature until test passes (TDD approach).
 - **Substitution system** (key feature, different from typical software):
   - Happens per-line during assembly (not as pre-processing stage). See section "Assembling Process" in `docs/documentation.xml` for formal rules.
-  - Macro arguments → DEFINE symbols → DEFARRAY (iterated ~30 times until convergence).
+  - For each candidate identifier, macro arguments take precedence over DEFINE table entries, which include DEFARRAY. Substitution re-scans the line until it stops changing, subject to an iteration limit. See [Substitution and Defines](../docs/documentation.xml#s_substitution_and_defines) for details.
   - Defines starting with `_` have restricted matching (beginning-of-identifier only) to prevent accidental mid-word collisions.
   - Glue operator `_` (space-enclosed) removes whitespace between substitution results; enables dynamic label assembly (e.g., `part1 _ part2` → `part1part2`).
   - Implementation: `ReplaceDefineInternal()` in `parser.cpp`, called iteratively until no more replacements.

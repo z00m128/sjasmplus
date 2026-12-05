@@ -61,6 +61,13 @@ void CPassContext::ResetMainLabelPrefix() {
 
 void WarnIfKeyword(std::string_view name) {
 	if (LASTPASS != pass) return;
+	bool hasLower = false, hasUpper = false;
+	for (const char ch : name) {
+		if ('a' <= ch && ch <= 'z') hasLower = true;
+		else if ('A' <= ch && ch <= 'Z') hasUpper = true;
+		else if (!(('0' <= ch && ch <= '9') || '_' == ch || '+' == ch)) return;
+		if (hasLower && hasUpper) return;
+	}
 	using namespace std::string_view_literals;
 	static constexpr std::string_view operators[] = {
 		"abs"sv, "and"sv, "exist"sv, "high"sv, "low"sv, "mod"sv, "norel"sv, "not"sv,
@@ -68,11 +75,37 @@ void WarnIfKeyword(std::string_view name) {
 		"ABS"sv, "AND"sv, "EXIST"sv, "HIGH"sv, "LOW"sv, "MOD"sv, "NOREL"sv, "NOT"sv,
 		"OR"sv, "PAIR"sv, "SHL"sv, "SHR"sv, "SIZEOF"sv, "U16"sv, "XOR"sv
 	};
-	for (std::string_view keyword : operators) {
-		if (name == keyword) {
-			WarningById(W_OPKEYWORD, keyword.data(), W_PASS3);
+	if (IsWarningActive(W_OPKEYWORD)) {
+		for (std::string_view keyword : operators) {
+			if (name == keyword) {
+				WarningById(W_OPKEYWORD, keyword.data());
+				return;
+			}
+		}
+	}
+	static constexpr std::string_view registers[] = {
+		"a"sv, "b"sv, "c"sv, "d"sv, "e"sv, "f"sv, "h"sv, "l"sv, "i"sv, "r"sv,
+		"af"sv, "bc"sv, "de"sv, "hl"sv, "sp"sv, "ix"sv, "iy"sv,
+		"ixh"sv, "ixl"sv, "iyh"sv, "iyl"sv, "hx"sv, "lx"sv, "hy"sv, "ly"sv,
+		"xh"sv, "xl"sv, "yh"sv, "yl"sv, "m"sv
+	};
+	char lowercase[3];
+	if (name.size() <= sizeof(lowercase) && IsWarningActive(W_REGKEYWORD)) {
+		std::transform(name.begin(), name.end(), lowercase, [](char ch) -> char {
+			return tolower((byte)ch);
+		});
+		const std::string_view spelling(lowercase, name.size());
+		if (std::find(std::begin(registers), std::end(registers), spelling) != std::end(registers)) {
+			WarningById(W_REGKEYWORD, std::string(name).c_str());
 			return;
 		}
+	}
+	if (IsWarningActive(W_INSTRKEYWORD) && Z80::IsMnemonicKeyword(name)) {
+		WarningById(W_INSTRKEYWORD, std::string(name).c_str());
+		return;
+	}
+	if (IsWarningActive(W_DIRKEYWORD) && IsDirectiveKeyword(name)) {
+		WarningById(W_DIRKEYWORD, std::string(name).c_str());
 	}
 }
 
@@ -682,6 +715,10 @@ int CFunctionTable::insertd(const char* name, function_fn_t nfunp) {
 	if ('.' != name[0]) Error("Directive string must start with dot", NULL, FATAL);
 	// insert the non-dot variant first, then dot variant
 	return Insert(name+1, nfunp) && Insert(name, nfunp);
+}
+
+bool CFunctionTable::Contains(std::string_view name) const {
+	return functions.find(name) != functions.end();
 }
 
 int CFunctionTable::zoek(const char* name) {

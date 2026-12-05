@@ -13,6 +13,7 @@
 10    8105                      org #8200
 11    8200 74 65 78 74  label3  db 'text3'
 11    8204 33
+trd.asm(12): warning[dirkeyword]: Label collides with a directive name: end
 12    8205              end
 13    8205
 14    8205                      EMPTYTRD trd.trd

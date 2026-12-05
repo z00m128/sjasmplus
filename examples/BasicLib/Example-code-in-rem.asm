@@ -12,7 +12,7 @@
 
 	TAPOUT  tape,0		;; Standart 17-byte file header
 	db	0		;; File type
-	db	code,in,rem	;; File name
+	db	code,inx,rem	;; File name
 	db	'       '	;; Padding to 10 chars
 	dw	basic_length	;; File total length
 	dw	10		;; Start basic line

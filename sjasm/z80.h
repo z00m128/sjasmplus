@@ -26,10 +26,13 @@
 
 */
 
+#include <string_view>
+
 namespace Z80 {
 	void GetOpCode();
 	void Init();
 	void InitNextExtensions();
+	bool IsMnemonicKeyword(std::string_view name);
 } //eof namespace Z80
 
 void InitCPU();

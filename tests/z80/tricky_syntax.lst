@@ -139,6 +139,7 @@ tricky_syntax.asm(55): error: Offset out of range (-129)
 66    014E 58               ld      e  ,  HIGH  bc
 66    014F 58             ld e,b
 67    0150 3E 52            ld      a  ,  low  h
+tricky_syntax.asm(68): warning[regkeyword]: Label collides with a register name: h
 68    0152              h:
 69    0152 3E 54            ld      a  ,  low  label
 70    0154              label:
@@ -146,6 +147,7 @@ tricky_syntax.asm(71): error: Label not found: Low
 tricky_syntax.asm(71): error: Unexpected: hl
 71    0154 3E 00            ld      a  ,  Low  hl   ; error
 72    0156 3E 01            ld      a  ,  high  d
+tricky_syntax.asm(73): warning[regkeyword]: Label collides with a register name: d
 73    0158              d:
 74    0158
 75    0158 E3               ex      (sp),hl     ; #E3

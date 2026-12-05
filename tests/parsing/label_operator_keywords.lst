@@ -50,13 +50,61 @@ label_operator_keywords.asm(37): warning[opkeyword]: [LUA] Label collides with o
 38    0002                  ENDLUA
 39    0002                  ASSERT 123 == @u16
 40    0002
+41    0002                  OPT --syntax=i
+label_operator_keywords.asm(42): warning[regkeyword]: Label collides with a register name: i
+42    0002              i:                     ; register name
+label_operator_keywords.asm(43): warning[instrkeyword]: Label collides with an instruction mnemonic: NOP
+43    0002              NOP:                   ; instruction mnemonic
+label_operator_keywords.asm(44): warning[dirkeyword]: Label collides with a directive name: ALIGN
+44    0002              ALIGN:                 ; directive name
+45    0002              ldh:                   ; LR35902 mnemonic, quiet on Z80
+46    0002              nextreg:               ; Z80N mnemonic, quiet without --zxnext
+47    0002              NoP:                   ; mixed-case spellings stay quiet
+48    0002              IxH:
+49    0002              AlIgN:
+50    0002                  OPT -Wno-regkeyword
+51    0002              r:                     ; register warning disabled
+label_operator_keywords.asm(52): warning[instrkeyword]: Label collides with an instruction mnemonic: RET
+52    0002              RET:                   ; instruction warning still enabled
+53    0002                  OPT -Wregkeyword -Wno-instrkeyword
+54    0002              JP:                    ; instruction warning disabled
+label_operator_keywords.asm(55): warning[regkeyword]: Label collides with a register name: IY
+55    0002              IY:                    ; register warning enabled again
+56    0002                  OPT -Winstrkeyword -Wno-dirkeyword
+57    0002              SECTION:               ; ordinary label
+58    0002              ASSERT:                ; directive warning disabled
+59    0002                  OPT -Wdirkeyword
+60    0002              ORG:                   ; dirkeyword-ok
+label_operator_keywords.asm(61): warning[dirkeyword]: Label collides with a directive name: DC
+61    0002              DC:                    ; directive warning enabled again
+62    0002
+63    0002                  OPT -Wno-opkeyword
+label_operator_keywords.asm(64): warning[instrkeyword]: Label collides with an instruction mnemonic: xor
+64    0002              xor:                   ; instruction warning when operator warning is disabled
+65    0002                  OPT -Wopkeyword
+label_operator_keywords.asm(66): warning[instrkeyword]: Label collides with an instruction mnemonic: OR
+66    0002              OR:                    ; opkeyword-ok
+67    0002              AND:                   ; opkeyword-ok instrkeyword-ok
+label_operator_keywords.asm(68): warning[opkeyword]: Label collides with one of the operator keywords, try capitalizing it or other name: XOR
+68    0002              XOR:                   ; instrkeyword-ok
+69    0002
 # file closed: label_operator_keywords.asm
 
 Value    Label
 ------ - -----------------------------------------------------------
+0x0002 X ALIGN
+0x0002 X AlIgN
+0x0002 X AND
 0x0002   and
 0x0000 X and.field
 0x0001   and.xor
+0x0002 X ASSERT
+0x0002 X DC
+0x0002 X i
+0x0002 X IxH
+0x0002 X IY
+0x0002 X JP
+0x0002 X ldh
 0x0000 X low
 0x0002   mod
 0x0000 X module1.not
@@ -64,8 +112,18 @@ Value    Label
 0x0000 X module2.Not
 0x0000 X module2.not
 0x0000 X module2.Not.not
+0x0002 X nextreg
+0x0002 X NOP
+0x0002 X NoP
 0x0000 X NOT
+0x0002 X OR
+0x0002 X ORG
+0x0002 X r
+0x0002 X RET
+0x0002 X SECTION
 0x0000   shl
 0x0000 X shl.field
 0x0001   shl.xor
 0x007B   u16
+0x0002 X XOR
+0x0002 X xor

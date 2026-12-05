@@ -64,6 +64,9 @@ extern const char* W_SLD_SWAP;
 extern const char* W_OUT0;
 extern const char* W_BACKSLASH;
 extern const char* W_OPKEYWORD;
+extern const char* W_REGKEYWORD;
+extern const char* W_INSTRKEYWORD;
+extern const char* W_DIRKEYWORD;
 extern const char* W_BE_HOST;
 extern const char* W_FAKE;
 extern const char* W_ENABLE_ALL;
@@ -81,6 +84,7 @@ void ErrorOOM();		// out of memory
 
 bool suppressedById(const char* id);	// checks for "id-ok" in EOL comment
 void Warning(const char* message, const char* badValueMessage = nullptr, EWStatus type = W_PASS3);
+bool IsWarningActive(const char* id, EWStatus type = W_PASS3);
 void WarningById(const char* id, const char* badValueMessage = nullptr, EWStatus type = W_PASS3);
 void WarningById(const char* id, int badValue, EWStatus type = W_PASS3);
 void CliWoption(const char* option);

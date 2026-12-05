@@ -1,7 +1,7 @@
-error: Syntax option not implemented yet: L
+error: Unrecognized syntax option: L
 # file opened: syntax2_ABFL.asm
  1    0000              ; SYNTAX option "aBFL":     (used to be "ABFL", but "A" was removed)
- 2    0000              ;  L is "unimplemented yet" (comments below are for future implementation)
+ 2    0000              ;  L was removed as well, instead id-warnings about reserved keyword were added
 syntax2_ABFL.asm(3): error: Fake instructions are not enabled: ld      bc,hl
  3    0000                  ld      bc,hl       ; error
 syntax2_ABFL.asm(4): error: Fake instructions are not enabled: ld      bc,hl
@@ -15,8 +15,9 @@ syntax2_ABFL.asm(9): error: Unexpected: ``c,l
  9    0006 44               ld      b,h``c,l    ; error
 syntax2_ABFL.asm(10): error: Unexpected: , c,l
 10    0007 44               ld      b,h, c,l    ; error
-11    0008              hl:                     ; error
-12    0008 3E 08            ld      a,(hl)      ; expression error  ; with "L" unimplemented this actually works as LD a,8
+syntax2_ABFL.asm(11): warning[regkeyword]: Label collides with a register name: hl
+11    0008              hl:                     ; warning about reserved keyword
+12    0008 3E 08            ld      a,(hl)      ; works as LD a,8
 13    000A 7E               ld      a,[hl]      ; memory reference
 14    000B
 15    000B                  ; B mode requires square brackets for I/O addresses too

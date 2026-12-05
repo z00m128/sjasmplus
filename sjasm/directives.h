@@ -28,8 +28,11 @@
 
 // directives.h
 
+#include <string_view>
+
 extern CFunctionTable DirectivesTable;
 void InsertDirectives();
+bool IsDirectiveKeyword(std::string_view name);
 bool dirPageImpl(const char* const dirName, int pageNumber);
 void dirOrgOnlyAddr(aint address);
 
